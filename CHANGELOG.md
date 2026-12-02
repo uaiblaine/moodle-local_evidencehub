@@ -91,6 +91,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   30 days" still read no day for it.
 - At the narrow step the scope's cells keep their words on one line; "Pairs by status" leaves out a status with no
   pair unless it is the status filter in force.
+- Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
+  repository: many sites install straight from GitHub. The package for the Moodle plugins
+  directory stays English-only and is built apart.
 
 ### Removed
 
