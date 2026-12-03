@@ -1,0 +1,47 @@
+[
+  {
+    "name": "hub",
+    "user": "ehdemo.manager",
+    "theme": "boost",
+    "url": "/local/evidencehub/index.php?contextid=1817124&templateid=30",
+    "caption": "The evidence hub for one plan template: readiness figures, the pairs that need attention and their status",
+    "camp": true,
+    "viewport": "1440x1300",
+    "clip": "#region-main",
+    "pad": 16
+  },
+  {
+    "name": "matrix",
+    "user": "ehdemo.manager",
+    "theme": "boost",
+    "url": "/local/evidencehub/index.php?contextid=1817124&templateid=30&view=matrix",
+    "caption": "The readiness matrix: one row per worker, one column per competency, cells coloured by status with days left",
+    "camp": true,
+    "viewport": "1440x1262"
+  },
+  {
+    "name": "drawer",
+    "user": "ehdemo.hr",
+    "theme": "boost",
+    "url": "/local/evidencehub/index.php?contextid=1817124&templateid=30",
+    "caption": "The inspection drawer for one worker and competency: the evidence in force, the policy and the history",
+    "camp": true,
+    "actions": [
+      {
+        "click": ".local-evidencehub-rview-inspect[data-userid=\"1816660\"][data-competencyid=\"192\"]"
+      },
+      {
+        "wait": 3500
+      }
+    ]
+  },
+  {
+    "name": "evidence-page",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/evidencehub/evidence.php?userid=1816660",
+    "caption": "A worker's evidence page: each evidence with its type, dates, verification state and linked competencies",
+    "camp": true,
+    "viewport": "1440x1300"
+  }
+]
