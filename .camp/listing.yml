@@ -1,0 +1,59 @@
+# CAMP listing (camp-registry.org): read with its screenshots from git at each `v*` tag.
+# Validate with `mdl camp lint`; the screenshots block is rewritten by `mdl shots` from
+# docs/screenshots/shots.json. Template: moodle-dev/templates/camp/listing.yml.
+name: Evidence hub
+summary: Validity of competency evidence, readiness per learning plan template, and verifiable readiness dossiers.
+description: |
+  Core competencies let a worker upload evidence of prior learning (a training certificate, a
+  health certificate, a diploma) and link it to competencies, but the evidence has no issue date,
+  no expiry and no type. Evidence hub adds those details to core's own evidence, works out from
+  them whether each competency a learning plan template requires is compliant, due, expired or
+  pending for each worker, and lets a manager export a ZIP of readiness dossiers whose PDF pages
+  carry a verification code and a QR code.
+
+  - **Evidence details**: type, issue and expiry dates, issuer, authenticity code and hours,
+    entered with the evidence, then verified or rejected by a reviewer. Nobody verifies their own
+    evidence. Evidence of a sensitive type shows only "Restricted details" to a viewer without
+    `local/evidencehub:viewsensitive`.
+  - **Validity policies** per competency framework, overridable per competency: regulatory,
+    technical or behavioural, with alert windows, minimum hours and grace days. The plugin never
+    changes a core rating.
+  - **The evidence hub and the readiness matrix**: one learning plan template at a time, every
+    worker and competency pair with its status, filters, a download, and an inspection drawer
+    with the evidence in force, the policy and the history.
+  - **Readiness dossiers** exported as PDF pages in a ZIP, each with a public verification page
+    that shows only a masked snapshot. Alerts to workers, a weekly digest to mentors, a
+    readiness web service, and validity pills in `local_dimensions` when it is installed.
+
+  Requires Moodle 5.3 and competencies enabled. No required plugin; `tool_cohortroles` (core) is
+  optional for mentors, and `local_dimensions` is optional for the pills. No external service. The
+  web service `local_evidencehub_get_readiness` ships disabled.
+
+  Seven tables: `local_evidencehub_type` (evidence types), `local_evidencehub_policy` (policies),
+  `local_evidencehub_meta` (the details of each evidence), `local_evidencehub_status` (the
+  validity of each worker and competency), `local_evidencehub_audit` (an append-only trail of
+  what happened to the details), `local_evidencehub_dossier` (each issued dossier and its masked
+  snapshot, kept for good) and `local_evidencehub_export` (each export request). Personal data
+  is exported and deleted through the Privacy API, as are the reader's list preference and stored
+  filters.
+
+  Seven capabilities: `local/evidencehub:view`, `verify`, `viewsensitive`, `managepolicies`,
+  `exportdossier`, `verifydossier` and `receivealerts`. Settings under Site administration >
+  Competencies > Readiness dossiers: `includesensitivefiles`, `identifierfield`, `syncmaxworkers`,
+  `syncmaxbytes`, `maxexportworkers`, `maxqueuedexports`, `exportretentiondays`, `readinessbasis`
+  and `verifylive`.
+labels:
+  - fully-free
+links:
+  docs: https://github.com/uaiblaine/moodle-local_evidencehub#readme
+  issues: https://github.com/uaiblaine/moodle-local_evidencehub/issues
+  changelog: https://github.com/uaiblaine/moodle-local_evidencehub/blob/main/CHANGELOG.md
+screenshots:
+  - path: docs/screenshots/camp/01-hub.png
+    caption: "The evidence hub for one plan template: readiness figures, the pairs that need attention and their status"
+  - path: docs/screenshots/camp/02-matrix.png
+    caption: "The readiness matrix: one row per worker, one column per competency, cells coloured by status with days left"
+  - path: docs/screenshots/camp/03-drawer.png
+    caption: "The inspection drawer for one worker and competency: the evidence in force, the policy and the history"
+  - path: docs/screenshots/camp/04-evidence-page.png
+    caption: "A worker's evidence page: each evidence with its type, dates, verification state and linked competencies"
