@@ -207,6 +207,7 @@
     --local-evidencehub-ink-muted: var(--dimensions-ink-muted, var(--bs-secondary-color, rgba(33, 37, 41, .75)));
     --local-evidencehub-ink-faint: var(--dimensions-ink-faint, var(--bs-tertiary-color, rgba(33, 37, 41, .5)));
     --local-evidencehub-accent: var(--dimensions-accent, var(--bs-link-color, #0f6cbf));
+    --local-evidencehub-accent-hover: var(--dimensions-accent-hover, var(--bs-link-hover-color, #0a58ca));
     --local-evidencehub-brand-fill: var(--dimensions-brand-fill, var(--bs-primary, #0f6cbf));
     --local-evidencehub-on-brand-fill: var(--dimensions-on-brand-fill, #fff);
     --local-evidencehub-brand-ink: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis, #052c65));
@@ -893,7 +894,12 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     font-size: 0.8125rem;
     font-weight: 600;
     padding: 0 0.25rem;
-    text-decoration: underline;
+    text-decoration: none;
+}
+
+.local-evidencehub-rview .local-evidencehub-rview-clearall:hover {
+    color: var(--local-evidencehub-brand-ink);
+    text-decoration: none;
 }
 
 /* Menus (menu.md) and the filter panel (filter-panel.md, panel-popover-sheet.md). A menu hangs under
@@ -1792,4 +1798,40 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
 
 .local-evidencehub-rview .local-evidencehub-rview-card-line .local-evidencehub-rview-status {
     margin-inline-start: 0.375rem;
+}
+
+/* "Clear all" is a plain button core's dark rule does not reach today; the two ids keep it out of reach of a
+   rule that would (D176: ink at rest, brand ink hovered, never underlined). Held by
+   tests/local/link_buttons_css_test.php. */
+#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-clearall {
+    text-decoration: none;
+}
+
+#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-clearall:hover,
+#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-clearall:focus {
+    color: var(--local-evidencehub-brand-ink);
+    text-decoration: none;
+}
+
+/* The plugin's standalone link buttons (D175): the report card's "Show more", the evidence card's view action and
+   the policies table's "remove override" carry no underline at rest or hovered, in either colour mode; the pointer
+   changes the ink and the focus ring marks the keyboard. They are actions, never a link inside running text.
+   Core's dark mode underlines the links of #region-main at (1,8,1) and Bootstrap's .btn-link:hover at (0,2,0), so
+   each selector sits under both ids of the page; none renders in a dialogue or the block drawer. The accent token
+   is declared on the report's root only, so the other two read the Bootstrap value through its fallback. Held by
+   tests/local/link_buttons_css_test.php. */
+#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-linkbtn,
+#page-wrapper #page .local-evidencehub-item .btn-link,
+#page-wrapper #page .local-evidencehub-competencies .btn-link {
+    text-decoration: none;
+}
+
+#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-linkbtn:hover,
+#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-linkbtn:focus,
+#page-wrapper #page .local-evidencehub-item .btn-link:hover,
+#page-wrapper #page .local-evidencehub-item .btn-link:focus,
+#page-wrapper #page .local-evidencehub-competencies .btn-link:hover,
+#page-wrapper #page .local-evidencehub-competencies .btn-link:focus {
+    color: var(--local-evidencehub-accent-hover, var(--bs-link-hover-color, #0a58ca));
+    text-decoration: none;
 }
