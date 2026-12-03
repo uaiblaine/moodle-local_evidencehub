@@ -76,6 +76,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Version 2026100525: the standalone link buttons no longer underline, at rest or hovered, in either colour mode:
+  "Show more" and "Show less" on a report card, the evidence card's view action, "Remove override" in the policies
+  table, and the report's "Clear all", which keeps its ink at rest and takes the brand ink on hover. The pointer
+  changes their ink; the focus ring marks the keyboard.
+
 - The matrix reads the list's criteria (decision 11): its rows are the workers of the pairs report's rows under the
   reader's stored filters, the scope (`scope`, "Needs attention" by default; the list's View link passes its own)
   and the suspended choice, each showing every competency of the template. Its own filter form, status chips, tiles
