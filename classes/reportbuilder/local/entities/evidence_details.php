@@ -136,7 +136,10 @@ class evidence_details extends base {
                     return $restrictedtext;
                 }
                 $context = \context_system::instance();
-                return $value === null ? '' : format_string($value, true, ['context' => $context, 'escape' => false]);
+                // A cell is printed as HTML: with formatstringstriptags off, format_string() ignores escape and purifies,
+                // and that spelling must not be decoded here.
+                $striptags = \core\di::get(\core\formatting::class)->get_striptags();
+                return $value === null ? '' : format_string($value, true, ['context' => $context, 'escape' => !$striptags]);
             });
 
         $columns[] = (new column('issuer', new lang_string('issuer', 'local_evidencehub'), $entity))

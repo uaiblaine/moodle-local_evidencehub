@@ -22,6 +22,7 @@ use core\output\single_select;
 use core\output\templatable;
 use local_evidencehub\local\dossier_builder;
 use local_evidencehub\local\hub_access;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\reportengine;
 use local_evidencehub\local\reportpreference;
 use local_evidencehub\reportbuilder\local\systemreports\hub_pairs;
@@ -275,7 +276,8 @@ class hub_report_view implements renderable, templatable {
             $templatecontext = \context::instance_by_id($template->contextid);
             // Core's single select prints the option text with a triple stash: the escaped spelling.
             $name = format_string($template->shortname, true, ['context' => $templatecontext]);
-            $choices[$template->id] = $name . ' (' . s($templatecontext->get_context_name(false, false, false)) . ')';
+            $contextname = plaintext::from_formatted($templatecontext->get_context_name(false, false, false));
+            $choices[$template->id] = $name . ' (' . s($contextname) . ')';
         }
         $select = new single_select(
             new \moodle_url('/local/evidencehub/index.php', ['contextid' => $context->id] + $params),
@@ -310,7 +312,7 @@ class hub_report_view implements renderable, templatable {
             'lockedlabel' => get_string(
                 'hublocked',
                 'local_evidencehub',
-                $this->context->get_context_name(false, false, false)
+                plaintext::from_formatted($this->context->get_context_name(false, false, false))
             ),
             'props' => json_encode($this->props(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_UNESCAPED_UNICODE),
             'tableurl' => $this->table_url()->out(false),

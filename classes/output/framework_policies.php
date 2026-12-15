@@ -19,6 +19,7 @@ namespace local_evidencehub\output;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\policy;
 
 /**
@@ -67,7 +68,7 @@ class framework_policies implements renderable, templatable {
             $competencies[] = [
                 'id' => (int) $record->id,
                 // Plain spellings: the template's double stashes escape them once.
-                'name' => format_string($record->shortname, true, ['context' => $context, 'escape' => false]),
+                'name' => plaintext::format($record->shortname, $context),
                 'idnumber' => $record->idnumber,
                 'isoverride' => $resolved->source === policy::SOURCE_COMPETENCY,
                 'policy' => policy_frameworks::summary($resolved),
@@ -75,7 +76,7 @@ class framework_policies implements renderable, templatable {
         }
         return [
             'frameworkid' => (int) $framework->id,
-            'name' => format_string($framework->shortname, true, ['context' => $context, 'escape' => false]),
+            'name' => plaintext::format($framework->shortname, $context),
             'policy' => policy_frameworks::summary(policy::resolve_from($rows, 0)),
             'actionurl' => (new \moodle_url('/local/evidencehub/policies.php'))->out(false),
             'sesskey' => sesskey(),

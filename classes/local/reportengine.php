@@ -325,11 +325,13 @@ final class reportengine {
             foreach ($aliases as $key => $alias) {
                 $cells[] = ['key' => $key, 'html' => (string) ($formatted[$alias] ?? '')];
             }
-            // The two titles are printed as text, and format_string() still writes a lone "<" or "&" as an entity
-            // even unescaped: decode it, as the filter options' labels are below.
+            // The two titles are printed as text. With formatstringstriptags off the competency's name is already
+            // decoded; with it on, an entity in the stored name is decoded here.
             $names = (object) [
                 'worker' => $facts['worker'],
-                'competency' => html_entity_decode($facts['competency'], ENT_QUOTES | ENT_HTML401, 'UTF-8'),
+                'competency' => self::strips_tags()
+                    ? html_entity_decode($facts['competency'], ENT_QUOTES | ENT_HTML401, 'UTF-8')
+                    : $facts['competency'],
             ];
             $rows[] = [
                 'userid' => $facts['userid'],
@@ -460,7 +462,7 @@ final class reportengine {
                 $context = \context::instance_by_id((int) $record->contextid, IGNORE_MISSING) ?: \context_system::instance();
                 $worst[] = [
                     'competencyid' => $entry['competencyid'],
-                    'name' => format_string($record->shortname, true, ['context' => $context, 'escape' => false]),
+                    'name' => plaintext::format($record->shortname, $context),
                     'count' => $entry['count'],
                 ];
                 if (count($worst) === self::WORST) {
@@ -776,10 +778,22 @@ final class reportengine {
         $offered = [];
         if (is_array($filter->get_options())) {
             foreach ($filter->get_options() as $value => $label) {
-                $offered[(string) $value] = html_entity_decode((string) $label, ENT_QUOTES | ENT_HTML401, 'UTF-8');
+                // With formatstringstriptags off an escaped label still holds the name's tags.
+                $offered[(string) $value] = self::strips_tags()
+                    ? html_entity_decode((string) $label, ENT_QUOTES | ENT_HTML401, 'UTF-8')
+                    : plaintext::from_formatted((string) $label);
             }
         }
         return $offered;
+    }
+
+    /**
+     * Whether the site has format_string() strip all tags (the setting formatstringstriptags).
+     *
+     * @return bool
+     */
+    private static function strips_tags(): bool {
+        return (bool) \core\di::get(\core\formatting::class)->get_striptags();
     }
 
     /**

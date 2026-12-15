@@ -61,10 +61,9 @@ final class dossier_config {
         $choices = [self::IDENTIFIER_IDNUMBER => \core_user\fields::get_display_name('idnumber')];
         $fields = $DB->get_records('user_info_field', ['datatype' => 'text'], 'sortorder, id', 'id, shortname, name');
         foreach ($fields as $field) {
-            $choices[\core_user\fields::PROFILE_FIELD_PREFIX . $field->shortname] = format_string(
+            $choices[\core_user\fields::PROFILE_FIELD_PREFIX . $field->shortname] = plaintext::format(
                 $field->name,
-                true,
-                ['context' => \context_system::instance(), 'escape' => false]
+                \context_system::instance()
             );
         }
         return $choices;

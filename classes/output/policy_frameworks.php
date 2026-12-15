@@ -19,6 +19,7 @@ namespace local_evidencehub\output;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\policy;
 
 /**
@@ -51,9 +52,11 @@ class policy_frameworks implements renderable, templatable {
             $frameworks[] = [
                 'id' => (int) $record->id,
                 // Plain spellings: the template's double stashes escape them once.
-                'name' => format_string($record->shortname, true, ['context' => $context, 'escape' => false]),
+                'name' => plaintext::format($record->shortname, $context),
                 'idnumber' => $record->idnumber,
-                'contextname' => $context->get_context_name(false, false, false),
+                'contextname' => plaintext::from_formatted(
+                    $context->get_context_name(false, false, false)
+                ),
                 'url' => (new \moodle_url('/local/evidencehub/policies.php', ['frameworkid' => $record->id]))->out(false),
             ];
         }

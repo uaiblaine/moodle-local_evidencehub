@@ -32,6 +32,7 @@ use local_evidencehub\local\hub_access;
 use local_evidencehub\local\hub_query;
 use local_evidencehub\local\hub_scope;
 use local_evidencehub\local\pairset;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\reportengine;
 use local_evidencehub\local\reportpreference;
 use local_evidencehub\local\status_repository;
@@ -480,10 +481,9 @@ class hub_pairs extends system_report {
         $context = $named ? \context::instance_by_id($frameworkcontextid, IGNORE_MISSING) : false;
         $competency = '';
         if ($named) {
-            $competency = format_string(
+            $competency = plaintext::format(
                 (string) $record->paircompetencyname,
-                true,
-                ['context' => $context ?: \context_system::instance(), 'escape' => false]
+                $context ?: \context_system::instance()
             );
         }
         return [

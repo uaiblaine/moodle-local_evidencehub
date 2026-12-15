@@ -30,6 +30,7 @@ use local_evidencehub\local\dossier_export;
 use local_evidencehub\local\export;
 use local_evidencehub\local\hub_access;
 use local_evidencehub\local\meta;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\reportpersistents;
 use local_evidencehub\local\reportpreference;
 use local_evidencehub\local\status;
@@ -649,7 +650,7 @@ class provider implements
         if (!has_capability('local/evidencehub:view', $hubcontext, $userid)) {
             return ['', ''];
         }
-        $contextname = $hubcontext->get_context_name(false, false, false);
+        $contextname = plaintext::from_formatted($hubcontext->get_context_name(false, false, false));
         $templatecontext = $record->templatecontextid === null
             ? false
             : \context::instance_by_id((int) $record->templatecontextid, IGNORE_MISSING);

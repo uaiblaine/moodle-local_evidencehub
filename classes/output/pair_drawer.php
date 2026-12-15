@@ -25,6 +25,7 @@ use core_competency\user_evidence;
 use local_evidencehub\local\audit;
 use local_evidencehub\local\details;
 use local_evidencehub\local\meta;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\policy;
 use local_evidencehub\local\status;
 use local_evidencehub\local\status_repository;
@@ -142,7 +143,7 @@ class pair_drawer implements renderable, templatable {
             'competencyid' => $this->competencyid,
             'worker' => $this->worker(),
             // Plain spellings throughout: the template's double stashes escape them once.
-            'competencyname' => format_string($competency->shortname, true, ['context' => $frameworkcontext, 'escape' => false]),
+            'competencyname' => plaintext::format($competency->shortname, $frameworkcontext),
             'competencyidnumber' => (string) $competency->idnumber,
             'status' => $this->pill($row, $pillrestricted, $covers, $today),
             'hasproficiency' => false,
@@ -297,7 +298,7 @@ class pair_drawer implements renderable, templatable {
         foreach ($records as $record) {
             $item = [
                 'userevidenceid' => (int) $record->id,
-                'name' => format_string($record->name, true, ['context' => $usercontext, 'escape' => false]),
+                'name' => plaintext::format($record->name, $usercontext),
                 'viewurl' => (new \moodle_url('/admin/tool/lp/user_evidence.php', ['id' => $record->id]))->out(false),
                 'metaid' => null,
                 'hasdetails' => $record->metaid !== null,
@@ -321,7 +322,7 @@ class pair_drawer implements renderable, templatable {
                 $type = $types[$meta->typeid] ?? null;
                 $item['metaid'] = $meta->id;
                 $item['typename'] = $type
-                    ? format_string($type->name, true, ['context' => \context_system::instance(), 'escape' => false])
+                    ? plaintext::format($type->name, \context_system::instance())
                     : '';
                 $item['restricted'] = $record->restricted;
                 // Who may not read the details may neither change nor decide on them.

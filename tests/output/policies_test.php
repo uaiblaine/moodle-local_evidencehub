@@ -162,6 +162,28 @@ final class policies_test extends \advanced_testcase {
     }
 
     /**
+     * With formatstringstriptags off a category's name, which core formats itself, leaves the export plain too.
+     *
+     * @return void
+     */
+    public function test_the_category_name_is_plain_without_tag_stripping(): void {
+        global $DB, $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        $category = $this->getDataGenerator()->create_category();
+        $DB->set_field('course_categories', 'name', '<b>R&amp;D</b>', ['id' => $category->id]);
+        $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework([
+            'contextid' => \context_coursecat::instance($category->id)->id,
+        ]);
+
+        $list = (new policy_frameworks())->export_for_template($PAGE->get_renderer('core'));
+
+        $this->assertSame('R&D', $list['frameworks'][0]['contextname']);
+    }
+
+    /**
      * Framework, category and competency names leave the exports plain and render escaped once.
      *
      * @return void
