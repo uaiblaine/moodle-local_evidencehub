@@ -127,7 +127,11 @@ class hub_matrix_page implements renderable, templatable {
             'title' => get_string('hubmatrixtitle', 'local_evidencehub'),
             'picker' => hub_report_view::picker($output, $this->context, $templateid, ['view' => self::VIEW]),
             'locked' => (int) $this->context->contextlevel === CONTEXT_COURSECAT,
-            'contextname' => $this->context->get_context_name(false, false, false),
+            'lockedlabel' => get_string(
+                'hublocked',
+                'local_evidencehub',
+                $this->context->get_context_name(false, false, false)
+            ),
             'contextid' => (int) $this->context->id,
             'templateid' => $templateid,
             'scope' => $this->scope,

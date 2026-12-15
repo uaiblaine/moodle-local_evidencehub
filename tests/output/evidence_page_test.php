@@ -260,6 +260,7 @@ final class evidence_page_test extends \advanced_testcase {
             'statuslabel' => status::label(status::STATUS_VALID),
             'badgeclass' => 'bg-success text-white',
             'expiry' => '2099-01-15',
+            'expirylabel' => get_string('validuntil', 'local_evidencehub', '2099-01-15'),
         ]], $plain);
         $health = $items[$this->healthid];
         $this->assertTrue($health['hascompetencies']);

@@ -307,7 +307,11 @@ class hub_report_view implements renderable, templatable {
             'title' => get_string('hubpage', 'local_evidencehub'),
             'picker' => self::picker($output, $this->context, $this->report->template_id()),
             'locked' => (int) $this->context->contextlevel === CONTEXT_COURSECAT,
-            'contextname' => $this->context->get_context_name(false, false, false),
+            'lockedlabel' => get_string(
+                'hublocked',
+                'local_evidencehub',
+                $this->context->get_context_name(false, false, false)
+            ),
             'props' => json_encode($this->props(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_UNESCAPED_UNICODE),
             'tableurl' => $this->table_url()->out(false),
             'noscript' => $this->report->output(),

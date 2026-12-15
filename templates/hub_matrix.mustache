@@ -34,7 +34,7 @@
     Context variables required for this template:
     * title - the page's heading.
     * picker - core's single select of the templates on offer, HTML.
-    * locked, contextname - entered from a category: the page says it offers that category's templates only.
+    * locked, lockedlabel - entered from a category: the page says it offers that category's templates only.
     * contextid, templateid, scope - the matrix's page, which the export posts back to return to it.
     * scopetext, criteria (text) - which workers are listed, as plain text; listurl - the list, to change them.
     * actionurl, sesskey - where the selection of workers posts.
@@ -51,7 +51,7 @@
         "title": "Readiness matrix",
         "picker": "<form method=\"get\"><select name=\"templateid\"><option>Electricians</option></select></form>",
         "locked": false,
-        "contextname": "System",
+        "lockedlabel": "",
         "contextid": 1,
         "templateid": 5,
         "scope": "attention",
@@ -93,7 +93,7 @@
         <div class="local-evidencehub-rview-picker">{{{picker}}}</div>
     </div>
     {{#locked}}
-    <p class="local-evidencehub-rview-locked">{{#str}} hublocked, local_evidencehub, {{contextname}} {{/str}}</p>
+    <p class="local-evidencehub-rview-locked">{{lockedlabel}}</p>
     {{/locked}}
     <p class="local-evidencehub-matrix-criteria" data-region="local-evidencehub-criteria">
         <span>{{scopetext}}</span>{{#criteria}}<span class="local-evidencehub-matrix-criterion">{{text}}</span>{{/criteria}}

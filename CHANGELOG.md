@@ -76,6 +76,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Version 2026100526: the sentences the pages build from a value (the competency's "until" date, a dossier's
+  revocation date and the hub's "opened from" category) are now built by the page's output class from the plain
+  value and printed escaped once, not handed to the `{{#str}}` helper (D200, K41). No visible change; a new test
+  scans every template for a string helper that takes a variable, and another renders each sentence (the hub's
+  with a category name holding quotes, an ampersand and a bracket).
 - Version 2026100525: the standalone link buttons no longer underline, at rest or hovered, in either colour mode:
   "Show more" and "Show less" on a report card, the evidence card's view action, "Remove override" in the policies
   table, and the report's "Clear all", which keeps its ink at rest and takes the brand ink on hover. The pointer
