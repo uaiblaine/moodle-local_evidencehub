@@ -81,9 +81,11 @@ class verify_page implements renderable, templatable {
         // A revoked dossier certifies nothing, so its page states the revocation alone: the snapshot is not read,
         // nor are today's statuses under verifylive.
         if ((int) $this->dossier->revoked === 1) {
+            $revokedon = $this->dossier->timerevoked ? userdate((int) $this->dossier->timerevoked, $format) : '';
             return $data + [
                 'revoked' => true,
-                'revokedon' => $this->dossier->timerevoked ? userdate((int) $this->dossier->timerevoked, $format) : '',
+                'revokedon' => $revokedon,
+                'revokedlabel' => get_string('verifyrevoked', 'local_evidencehub', $revokedon),
             ];
         }
         $snapshot = json_decode($this->dossier->snapshot) ?: new \stdClass();

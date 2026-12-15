@@ -53,7 +53,11 @@ class hub_choose_page implements renderable, templatable {
             'title' => get_string('hubpage', 'local_evidencehub'),
             'picker' => hub_report_view::picker($output, $this->context, 0),
             'locked' => (int) $this->context->contextlevel === CONTEXT_COURSECAT,
-            'contextname' => $this->context->get_context_name(false, false, false),
+            'lockedlabel' => get_string(
+                'hublocked',
+                'local_evidencehub',
+                $this->context->get_context_name(false, false, false)
+            ),
             'hastemplates' => hub_access::templates($this->context) !== [],
         ];
     }

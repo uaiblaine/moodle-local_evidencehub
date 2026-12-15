@@ -30,7 +30,7 @@
     * actionurl - Where the code form goes.
     * notfound - A code was given and names no dossier (or is not a code at all).
     * found - The code names a dossier; everything below belongs to it.
-    * revoked, revokedon - Whether and when the dossier was revoked; a revoked one carries nothing else below.
+    * revoked, revokedon, revokedlabel - Whether and when the dossier was revoked, and the sentence that says so; a revoked one carries nothing else below.
     * name - The masked name, e.g. "J*** S***".
     * template, issued - The learning plan template and the issue date.
     * hasreadiness - Whether the snapshot states the verdict the site's readiness basis asks for.
@@ -52,6 +52,7 @@
         "readinessclass": "bg-success text-white",
         "revoked": false,
         "revokedon": "",
+        "revokedlabel": "",
         "pdfhash": "4be1c0ffee",
         "code": "9f3a7c2104bde71c9f3a7c2104bde71c",
         "live": true,
@@ -67,7 +68,7 @@
     {{/notfound}}
     {{#found}}
     {{#revoked}}
-    <div class="alert alert-danger local-evidencehub-verify-revoked">{{#str}} verifyrevoked, local_evidencehub, {{revokedon}} {{/str}}</div>
+    <div class="alert alert-danger local-evidencehub-verify-revoked">{{revokedlabel}}</div>
     {{/revoked}}
     {{^revoked}}
     <div class="alert alert-success">{{#str}} verifyauthentic, local_evidencehub {{/str}}</div>

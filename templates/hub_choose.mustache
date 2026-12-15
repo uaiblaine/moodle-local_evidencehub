@@ -29,7 +29,7 @@
     Context variables required for this template:
     * title - the page's heading.
     * picker - core's single select of the templates on offer, HTML.
-    * locked, contextname - entered from a category: the page says it offers that category's templates only.
+    * locked, lockedlabel - entered from a category: the page says it offers that category's templates only.
     * hastemplates - whether the context offers any template.
 
     Example context (json):
@@ -37,7 +37,7 @@
         "title": "Evidence hub",
         "picker": "<form method=\"get\"><select name=\"templateid\"><option>Electricians</option></select></form>",
         "locked": true,
-        "contextname": "Operations",
+        "lockedlabel": "Opened from Operations: only the learning plan templates of this category and its subcategories are offered.",
         "hastemplates": true
     }
 }}
@@ -47,7 +47,7 @@
         <div class="local-evidencehub-rview-picker">{{{picker}}}</div>
     </div>
     {{#locked}}
-    <p class="local-evidencehub-rview-locked">{{#str}} hublocked, local_evidencehub, {{contextname}} {{/str}}</p>
+    <p class="local-evidencehub-rview-locked">{{lockedlabel}}</p>
     {{/locked}}
     {{#hastemplates}}
     <p class="text-muted">{{#str}} hubchoosetemplatefirst, local_evidencehub {{/str}}</p>

@@ -36,7 +36,7 @@
     Context variables required for this template:
     * title - the page's heading.
     * picker - core's single select of the templates on offer, HTML.
-    * locked, contextname - entered from a category: the page says it offers that category's templates only.
+    * locked, lockedlabel - entered from a category: the page says it offers that category's templates only.
     * props - the component's props, JSON.
     * tableurl - index.php with view=table.
     * noscript - core's rendering of the report without its filter form, HTML.
@@ -46,7 +46,7 @@
         "title": "Evidence hub",
         "picker": "<form method=\"get\"><select name=\"templateid\"><option>Electricians</option></select></form>",
         "locked": true,
-        "contextname": "Operations",
+        "lockedlabel": "Opened from Operations: only the learning plan templates of this category and its subcategories are offered.",
         "props": "{\"mount\": \"hub\", \"labels\": {\"loading\": \"Loading the pairs\"}, \"contextid\": 1, \"templateid\": 5}",
         "tableurl": "https://example.com/local/evidencehub/index.php?contextid=1&templateid=5&view=table",
         "noscript": "<p>Core's report</p>"
@@ -58,7 +58,7 @@
         <div class="local-evidencehub-rview-picker">{{{picker}}}</div>
     </div>
     {{#locked}}
-    <p class="local-evidencehub-rview-locked">{{#str}} hublocked, local_evidencehub, {{contextname}} {{/str}}</p>
+    <p class="local-evidencehub-rview-locked">{{lockedlabel}}</p>
     {{/locked}}
     <p class="local-evidencehub-rview-tablelink">
         <a href="{{tableurl}}">{{#str}} hubtableview, local_evidencehub {{/str}}</a>

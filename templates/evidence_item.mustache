@@ -32,7 +32,8 @@
       restricted statelabel, badgeclass, decidedby, issuedate, expirydate, noexpiry, issuer, hours,
       authcode and note.
     * hascompetencies, competencies - The linked competencies: name, statuslabel, badgeclass and,
-      unless restricted, expiry (the worker's effective expiry of that competency).
+      unless restricted, expiry (the worker's effective expiry of that competency) and expirylabel (the
+      sentence that states it, built from the plain date).
 
     Example context (json):
     {
@@ -62,7 +63,8 @@
                 "name": "Fit for work",
                 "statuslabel": "Pending, awaiting verification",
                 "badgeclass": "bg-secondary text-dark",
-                "expiry": ""
+                "expiry": "",
+                "expirylabel": ""
             }
         ]
     }
@@ -112,7 +114,7 @@
         {{#hascompetencies}}
         <ul class="list-unstyled mb-2 local-evidencehub-validity">
             {{#competencies}}
-            <li><span>{{name}}</span> <span class="badge {{badgeclass}}">{{statuslabel}}</span>{{#expiry}} <span class="text-muted small">{{#str}} validuntil, local_evidencehub, {{expiry}} {{/str}}</span>{{/expiry}}</li>
+            <li><span>{{name}}</span> <span class="badge {{badgeclass}}">{{statuslabel}}</span>{{#expiry}} <span class="text-muted small">{{expirylabel}}</span>{{/expiry}}</li>
             {{/competencies}}
         </ul>
         {{/hascompetencies}}

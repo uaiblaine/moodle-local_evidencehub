@@ -109,7 +109,7 @@ class evidence_page implements renderable, templatable {
             if ($restricted) {
                 // The validity dates of a restricted evidence are its details too.
                 foreach (array_keys($item['competencies']) as $index) {
-                    unset($item['competencies'][$index]['expiry']);
+                    unset($item['competencies'][$index]['expiry'], $item['competencies'][$index]['expirylabel']);
                 }
             } else {
                 // The verification state, the verifier and the time date the sensitive evidence's handling: a
@@ -158,7 +158,7 @@ class evidence_page implements renderable, templatable {
     /**
      * The dossiers issued about the worker (LGPD art. 18: whom their data was shared with), newest first.
      *
-     * @return array List of [id, created, createdby, template, revoked, revokedon, canrevoke, revokelabel].
+     * @return array List of [id, created, createdby, template, revoked, revokedon, revokedlabel, canrevoke, revokelabel].
      */
     private function dossiers(): array {
         $format = get_string('strftimedatetimeshort', 'core_langconfig');
@@ -179,13 +179,15 @@ class evidence_page implements renderable, templatable {
             );
             $created = userdate((int) $record->timecreated, $format);
             $revoked = (int) $record->revoked === 1;
+            $revokedon = $revoked && $record->timerevoked ? userdate((int) $record->timerevoked, $format) : '';
             $dossiers[] = [
                 'id' => (int) $record->id,
                 'created' => $created,
                 'createdby' => $names[$creatorid],
                 'template' => $template,
                 'revoked' => $revoked,
-                'revokedon' => $revoked && $record->timerevoked ? userdate((int) $record->timerevoked, $format) : '',
+                'revokedon' => $revokedon,
+                'revokedlabel' => $revoked ? get_string('dossierrevokedon', 'local_evidencehub', $revokedon) : '',
                 'canrevoke' => !$revoked && dossier::can_revoke($record),
                 'revokelabel' => get_string('dossierrevokelabel', 'local_evidencehub', (object) [
                     'template' => $template,
@@ -241,10 +243,13 @@ class evidence_page implements renderable, templatable {
                 ];
             } else {
                 $state = $record->status === null ? null : (int) $record->status;
+                $expiry = $record->effectiveexpiry === null ? null : meta::iso_date((int) $record->effectiveexpiry);
                 $pill += [
                     'statuslabel' => status::label($state),
                     'badgeclass' => status::badge_class($state),
-                    'expiry' => $record->effectiveexpiry === null ? null : meta::iso_date((int) $record->effectiveexpiry),
+                    'expiry' => $expiry,
+                    // The sentence is built from the plain date and printed escaped once by the template.
+                    'expirylabel' => $expiry === null ? '' : get_string('validuntil', 'local_evidencehub', $expiry),
                 ];
             }
             $linked[(int) $record->userevidenceid][] = $pill;
