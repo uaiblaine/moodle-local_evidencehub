@@ -32,6 +32,7 @@ use local_evidencehub\local\hub_matrix;
 use local_evidencehub\local\hub_query;
 use local_evidencehub\local\hub_scope;
 use local_evidencehub\local\meta;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\policy;
 use local_evidencehub\local\status;
 use local_evidencehub\local\status_repository;
@@ -195,10 +196,9 @@ final class get_readiness extends external_api {
             $expiry = $pair === null ? null : hub_query::expiry_day((int) $pair->eexpiry);
             $competencies[] = [
                 'id' => $column->id,
-                'shortname' => format_string(
+                'shortname' => plaintext::format(
                     $column->shortname,
-                    true,
-                    ['context' => \context::instance_by_id($column->frameworkcontextid), 'escape' => false]
+                    \context::instance_by_id($column->frameworkcontextid)
                 ),
                 'idnumber' => $pair === null ? '' : (string) $pair->idnumber,
                 'status' => $code,

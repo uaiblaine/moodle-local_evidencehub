@@ -24,6 +24,7 @@ use core_competency\user_evidence;
 use local_evidencehub\local\details;
 use local_evidencehub\local\dossier;
 use local_evidencehub\local\meta;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\status;
 
 /**
@@ -79,7 +80,7 @@ class evidence_page implements renderable, templatable {
             $item = [
                 'id' => $id,
                 // Plain spellings throughout: the template's double stashes escape them once.
-                'name' => format_string($ue->get('name'), true, ['context' => $context, 'escape' => false]),
+                'name' => plaintext::format($ue->get('name'), $context),
                 'viewurl' => (new \moodle_url('/admin/tool/lp/user_evidence.php', ['id' => $id]))->out(false),
                 'canedit' => $canmanage,
                 'hasdetails' => false,
@@ -100,7 +101,7 @@ class evidence_page implements renderable, templatable {
             $item['hasdetails'] = true;
             $item['metaid'] = (int) $meta->id;
             $item['typename'] = $type
-                ? format_string($type->name, true, ['context' => \context_system::instance(), 'escape' => false])
+                ? plaintext::format($type->name, \context_system::instance())
                 : '';
             $item['restricted'] = $restricted;
             // Who may not read the details may neither change nor decide on them.
@@ -172,10 +173,9 @@ class evidence_page implements renderable, templatable {
             }
             $templatecontext = $record->templatecontextid === null
                 ? null : \context::instance_by_id((int) $record->templatecontextid, IGNORE_MISSING);
-            $template = $record->templatename === null ? '' : format_string(
+            $template = $record->templatename === null ? '' : plaintext::format(
                 $record->templatename,
-                true,
-                ['context' => $templatecontext ?: \context_system::instance(), 'escape' => false]
+                $templatecontext ?: \context_system::instance()
             );
             $created = userdate((int) $record->timecreated, $format);
             $revoked = (int) $record->revoked === 1;
@@ -230,7 +230,7 @@ class evidence_page implements renderable, templatable {
         foreach ($DB->get_records_sql($sql, $params + ['userid' => $this->userid]) as $record) {
             // A competency's name belongs to its framework's context (system or a category).
             $context = \context::instance_by_id((int) $record->contextid);
-            $pill = ['name' => format_string($record->shortname, true, ['context' => $context, 'escape' => false])];
+            $pill = ['name' => plaintext::format($record->shortname, $context)];
             $deciding = $record->decidingtypeid === null ? null : (object) [
                 'userid' => $this->userid,
                 'typeid' => (int) $record->decidingtypeid,

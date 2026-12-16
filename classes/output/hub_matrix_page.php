@@ -24,6 +24,7 @@ use local_evidencehub\local\hub_filter;
 use local_evidencehub\local\hub_matrix;
 use local_evidencehub\local\hub_query;
 use local_evidencehub\local\meta;
+use local_evidencehub\local\plaintext;
 use local_evidencehub\local\policy;
 use local_evidencehub\local\reportengine;
 use local_evidencehub\local\status;
@@ -130,7 +131,7 @@ class hub_matrix_page implements renderable, templatable {
             'lockedlabel' => get_string(
                 'hublocked',
                 'local_evidencehub',
-                $this->context->get_context_name(false, false, false)
+                plaintext::from_formatted($this->context->get_context_name(false, false, false))
             ),
             'contextid' => (int) $this->context->id,
             'templateid' => $templateid,
@@ -170,10 +171,9 @@ class hub_matrix_page implements renderable, templatable {
     private function columns(array $columns): array {
         return array_map(fn(\stdClass $column): array => [
             'id' => $column->id,
-            'name' => format_string(
+            'name' => plaintext::format(
                 $column->shortname,
-                true,
-                ['context' => \context::instance_by_id($column->frameworkcontextid), 'escape' => false]
+                \context::instance_by_id($column->frameworkcontextid)
             ),
             'kind' => policy::kind_tag($column->kind),
             'kindlabel' => policy::kind_label($column->kind),

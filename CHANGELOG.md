@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Fixed
+
+- Version 2026100527: names (competencies, frameworks, templates, evidence, evidence types, course categories, profile
+  fields and the site) are plain text on a site that has switched off "Remove HTML tags from all activity names"
+  (`formatstringstriptags`), where `format_string()` returns HTML even with escaping off: "R&D" was drawn as
+  "R&amp;D", and a name with a tag failed the whole response of the readiness web service. They are formatted by the
+  new `local\plaintext` helper, held by a test that scans the plugin. Nothing changes with the setting on. No
+  database changes.
+
 ### Added
 
 - Version 2026100524: `local_evidencehub/maxqueuedexports` (2, at least 1): a user may have at most that many

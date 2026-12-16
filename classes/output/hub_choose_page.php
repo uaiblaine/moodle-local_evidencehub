@@ -20,6 +20,7 @@ use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
 use local_evidencehub\local\hub_access;
+use local_evidencehub\local\plaintext;
 
 /**
  * The hub of a context before a template is chosen: the heading, the template picker the list and the matrix draw, and
@@ -56,7 +57,7 @@ class hub_choose_page implements renderable, templatable {
             'lockedlabel' => get_string(
                 'hublocked',
                 'local_evidencehub',
-                $this->context->get_context_name(false, false, false)
+                plaintext::from_formatted($this->context->get_context_name(false, false, false))
             ),
             'hastemplates' => hub_access::templates($this->context) !== [],
         ];

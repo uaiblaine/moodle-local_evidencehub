@@ -173,6 +173,28 @@ final class get_readiness_test extends \advanced_testcase {
     }
 
     /**
+     * With formatstringstriptags off a competency's short name is still plain text: its tags are gone and its
+     * entities read once, so the PARAM_TEXT field accepts it.
+     *
+     * @return void
+     */
+    public function test_the_short_names_are_plain_without_tag_stripping(): void {
+        global $DB;
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        [$c1, $c2] = $this->competencyids;
+        $DB->set_field('competency', 'shortname', '<b>Aula</b> 1', ['id' => $c1]);
+        $DB->set_field('competency', 'shortname', 'R&amp;D', ['id' => $c2]);
+        $this->setUser($this->viewer(self::CALLER));
+
+        $data = $this->data(['userid' => $this->worker->id]);
+
+        $this->assertSame(['Aula 1', 'R&D'], array_column($data['competencies'], 'shortname'));
+        $returned = external_api::clean_returnvalue(get_readiness::execute_returns(), $data);
+        $this->assertSame(['Aula 1', 'R&D'], array_column($returned['competencies'], 'shortname'));
+    }
+
+    /**
      * An unmet regulatory competency blocks; a missing one too, with no status row and no computed time.
      *
      * @return void

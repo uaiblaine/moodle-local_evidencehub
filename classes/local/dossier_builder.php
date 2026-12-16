@@ -96,10 +96,9 @@ final class dossier_builder {
         $record = $DB->get_record('competency_template', ['id' => $this->templateid], 'id, shortname, contextid', MUST_EXIST);
         $template = (object) [
             'id' => $this->templateid,
-            'name' => format_string(
+            'name' => plaintext::format(
                 $record->shortname,
-                true,
-                ['context' => \context::instance_by_id((int) $record->contextid), 'escape' => false]
+                \context::instance_by_id((int) $record->contextid)
             ),
             'contextid' => (int) $record->contextid,
         ];
@@ -173,10 +172,9 @@ final class dossier_builder {
         $idnumbers = $DB->get_records_list('competency', 'id', array_column($columns, 'id'), '', 'id, idnumber');
         return array_map(fn(\stdClass $column): \stdClass => (object) [
             'id' => $column->id,
-            'name' => format_string(
+            'name' => plaintext::format(
                 $column->shortname,
-                true,
-                ['context' => \context::instance_by_id($column->frameworkcontextid), 'escape' => false]
+                \context::instance_by_id($column->frameworkcontextid)
             ),
             'idnumber' => clean_param((string) ($idnumbers[$column->id]->idnumber ?? ''), PARAM_FILE) ?: 'c' . $column->id,
             'kind' => $column->kind,
@@ -351,10 +349,9 @@ final class dossier_builder {
             if ($status->userevidenceid === null) {
                 continue;
             }
-            $row->typename = $status->typename === null ? null : format_string(
+            $row->typename = $status->typename === null ? null : plaintext::format(
                 $status->typename,
-                true,
-                ['context' => \context_system::instance(), 'escape' => false]
+                \context_system::instance()
             );
             $row->issuedate = (int) $status->issuedate;
             $row->expiryname = $status->expirydate === null ? 'never' : meta::iso_date((int) $status->expirydate);
@@ -409,7 +406,7 @@ final class dossier_builder {
         $now = \core\di::get(\core\clock::class)->time();
         $issued = meta::iso_date(status_repository::site_day($now));
         $renderer = $this->pdf ?? new dossier_pdf();
-        $sitename = format_string($SITE->fullname, true, ['context' => \context_system::instance(), 'escape' => false]);
+        $sitename = plaintext::format($SITE->fullname, \context_system::instance());
         $identifierlabel = \core_user\fields::get_display_name(dossier_config::identifier_field());
         $manifest = [];
         $folders = [];

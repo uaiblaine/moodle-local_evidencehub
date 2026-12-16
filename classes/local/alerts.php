@@ -233,7 +233,7 @@ final class alerts {
         $context = \context_user::instance((int) $worker->id);
         $a = (object) [
             'worker' => fullname($worker),
-            'evidence' => format_string($meta->evidencename, true, ['context' => $context, 'escape' => false]),
+            'evidence' => plaintext::format($meta->evidencename, $context),
             'competencies' => implode(', ', array_map(
                 fn(\stdClass $competency): string => self::competency_name($competency->shortname, $competency->contextid),
                 $competencies
@@ -370,7 +370,7 @@ final class alerts {
      * @return string
      */
     public static function competency_name(string $shortname, int $contextid): string {
-        return format_string($shortname, true, ['context' => \context::instance_by_id($contextid), 'escape' => false]);
+        return plaintext::format($shortname, \context::instance_by_id($contextid));
     }
 
     /**

@@ -187,6 +187,46 @@ final class report_services_test extends \advanced_testcase {
     }
 
     /**
+     * With formatstringstriptags off a competency's name is plain text in the drawer's title, in the filter's option
+     * and in the summary: its tags are gone and its entities read once.
+     *
+     * @return void
+     */
+    public function test_competency_names_are_plain_without_tag_stripping(): void {
+        global $DB;
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        // As the stored spellings are under that setting: markup kept, the ampersand an entity.
+        foreach ($this->competencies as $id) {
+            $DB->set_field('competency', 'shortname', '<b>Aula</b> R&amp;D', ['id' => $id]);
+        }
+        $name = 'Aula R&D';
+
+        $rows = 'local_evidencehub_report_rows';
+        $response = $this->call($rows, $this->args($rows, ['scope' => 'all']));
+        $this->assertFalse($response['error'], json_encode($response['exception'] ?? null));
+        $data = $response['data'];
+        $this->assertNotEmpty($data['rows']);
+        foreach ($data['rows'] as $row) {
+            $this->assertStringEndsWith(': ' . $name, $row['drawertitle']);
+        }
+        $filters = array_values(array_filter(
+            $data['filters'],
+            static fn(array $filter): bool => str_ends_with($filter['name'], ':competency')
+        ));
+        $this->assertCount(1, $filters);
+        $this->assertNotEmpty($filters[0]['options']);
+        $this->assertSame([$name], array_values(array_unique(array_column($filters[0]['options'], 'label'))));
+
+        $summary = 'local_evidencehub_report_summary';
+        $response = $this->call($summary, $this->args($summary));
+        $this->assertFalse($response['error'], json_encode($response['exception'] ?? null));
+        $worst = $response['data']['worst'];
+        $this->assertNotEmpty($worst);
+        $this->assertSame([$name], array_values(array_unique(array_column($worst, 'name'))));
+    }
+
+    /**
      * Every service refuses a guest, a reader without view, a course context, a template not offered there (with
      * the same error as one that does not exist) and a template id of 0; the control: a manager is answered.
      *
