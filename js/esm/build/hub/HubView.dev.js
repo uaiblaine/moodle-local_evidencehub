@@ -20,7 +20,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * nothing is read while one waits, a read it makes stale is dropped, and one read after the last write is
  * everybody's. A read that fails says so with a retry. A write that fails stays pending, kind by kind (the filters,
  * the preference): the rows say so, the control keeps the choice, and the next thing the reader does, the retry
- * included, sends it again first. What else was asked meanwhile is read whether it lands or not.
+ * included, sends it again first. What else was asked meanwhile is read whether it lands or not. While a filter or
+ * the accounts chosen are not stored, the rows are not those the chips name: they are neither downloaded nor selected.
  *
  * One request is in flight per region in effect: core's ajax cannot abort, so each region numbers its
  * requests and drops any answer but the newest. The search is sent 300 ms after the last key, from two
@@ -101,15 +102,20 @@ const settingsOf = /* @__PURE__ */ __name((rows) => rows === null ? { allcolumns
   suspended: rows.preference.suspended,
   candecide: rows.candecide
 }, "settingsOf");
-const listFacts = /* @__PURE__ */ __name((rows, filters) => {
+const listFacts = /* @__PURE__ */ __name((rows, filters, unstored) => {
   const statusfilter = filters.find((filter) => filter.name === STATUS_FILTER && filter.applied);
   return {
     sort: rows?.sort ?? "",
     direction: rows?.direction ?? "",
-    downloadable: rows !== null && rows.total > 0,
+    downloadable: rows !== null && rows.total > 0 && !unstored,
     chosenstatus: statusfilter ? chosenValue(statusfilter) : ""
   };
 }, "listFacts");
+const regionFacts = /* @__PURE__ */ __name((labels, rows, unread, unsaved) => ({
+  loaded: rows !== null && !(unread && rows.total === 0),
+  total: rows?.total ?? 0,
+  problem: unsaved ? labels.saveerror : labels.loaderror
+}), "regionFacts");
 const HubView = /* @__PURE__ */ __name((props) => {
   const { labels, reportid } = props;
   const target = useMemo(
@@ -133,6 +139,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
   const [answered, setAnswered] = useState(null);
   const [rowsloading, setRowsloading] = useState(true);
   const [rowserror, setRowserror] = useState(false);
+  const [unread, setUnread] = useState(false);
   const [summary, setSummary] = useState(null);
   const [bandloading, setBandloading] = useState(true);
   const [banderror, setBanderror] = useState(false);
@@ -144,6 +151,8 @@ const HubView = /* @__PURE__ */ __name((props) => {
   const queued = useRef(0);
   const newest = useRef({});
   const failed = useRef({});
+  const [unsaved, setUnsaved] = useState(false);
+  const [misfit, setMisfit] = useState(false);
   const wanted = useRef(null);
   const [asked, setAsked] = useState(null);
   const gridasked = useRef({});
@@ -157,7 +166,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
   const ids = useRef(/* @__PURE__ */ new Map());
   const rowsseq = useRef(0);
   const bandseq = useRef(0);
-  const rowsfacets = useRef(false);
+  const countsowed = useRef(false);
   const rowshold = useRef(null);
   const bandhold = useRef(null);
   const searchtimer = useRef(null);
@@ -183,16 +192,20 @@ const HubView = /* @__PURE__ */ __name((props) => {
   }, []);
   const loadRows = useCallback((what, facets) => {
     const seq = ++rowsseq.current;
-    rowsfacets.current = facets;
+    countsowed.current = countsowed.current || facets;
     if (!rowshold.current) {
       rowshold.current = hold("local_evidencehub/hub:rows");
     }
     setRowsloading(true);
-    getRows(target, what, facets).then((answer) => {
+    if (Object.keys(failed.current).length === 0) {
+      setRowserror(false);
+    }
+    getRows(target, what, countsowed.current).then((answer) => {
       if (seq !== rowsseq.current) {
         return;
       }
       if (answer.counted) {
+        countsowed.current = false;
         setCounted(Object.fromEntries(answer.filters.map((filter) => [filter.name, filter])));
       }
       if (!widthsread.current) {
@@ -218,11 +231,13 @@ const HubView = /* @__PURE__ */ __name((props) => {
         return kept.length === before.size ? before : new Set(kept);
       });
       setRowserror(Object.keys(failed.current).length > 0);
+      setUnread(Object.keys(failed.current).length > 0);
       setRowsloading(false);
       return;
     }).catch(() => {
       if (seq === rowsseq.current) {
         setRowserror(true);
+        setUnread(true);
         setRowsloading(false);
       }
     });
@@ -233,6 +248,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       bandhold.current = hold("local_evidencehub/hub:band");
     }
     setBandloading(true);
+    setBanderror(false);
     getSummary(target, what.scope, what.search).then((answer) => {
       if (seq === bandseq.current) {
         setSummary(answer);
@@ -351,6 +367,10 @@ const HubView = /* @__PURE__ */ __name((props) => {
     });
     return turn;
   }, "inTurn");
+  const noteFailed = /* @__PURE__ */ __name(() => {
+    setUnsaved(Object.keys(failed.current).length > 0);
+    setMisfit(failed.current[FILTERS] !== void 0 || failed.current[PREFERENCE] !== void 0 && gridasked.current.suspended !== void 0);
+  }, "noteFailed");
   const writeThenRead = /* @__PURE__ */ __name((key, write, another) => {
     const again = /* @__PURE__ */ __name(() => writeThenRead(key, write, another), "again");
     const release = hold(key);
@@ -358,8 +378,12 @@ const HubView = /* @__PURE__ */ __name((props) => {
     setWriting(true);
     newest.current[key] = again;
     delete failed.current[key];
+    if (Object.keys(failed.current).length === 0) {
+      setRowserror(false);
+    }
+    noteFailed();
     if (rowshold.current !== null) {
-      owe({ rows: true, facets: rowsfacets.current, band: false });
+      owe({ ...NOTHING, rows: true });
     }
     rowsseq.current += 1;
     if (another) {
@@ -378,6 +402,9 @@ const HubView = /* @__PURE__ */ __name((props) => {
     }).catch(() => {
       if (newest.current[key] === again) {
         failed.current[key] = again;
+        if (another) {
+          setSelected(/* @__PURE__ */ new Set());
+        }
       }
     }).finally(() => {
       writes.current -= 1;
@@ -386,7 +413,9 @@ const HubView = /* @__PURE__ */ __name((props) => {
         setBandwriting(false);
         if (Object.keys(failed.current).length > 0) {
           setRowserror(true);
+          setUnread(true);
         }
+        noteFailed();
         const what = owed.current;
         owed.current = NOTHING;
         setCurrent(query.current);
@@ -484,8 +513,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
   }, "onWidth");
   const onPreset = /* @__PURE__ */ __name((preset) => ask({ columns: { usedefault: false, keys: preset.columns } }), "onPreset");
   const onSort = /* @__PURE__ */ __name((key) => {
-    const sorted = rows?.sort ?? "";
-    const direction = sorted === key && rows?.direction === "asc" ? "desc" : "asc";
+    const direction = query.current.sort === key && query.current.direction === "asc" ? "desc" : "asc";
     run({ sort: key, direction, page: 0 }, false);
   }, "onSort");
   const onInspect = /* @__PURE__ */ __name((button) => {
@@ -497,8 +525,8 @@ const HubView = /* @__PURE__ */ __name((props) => {
     [rows, idOf]
   );
   const decides = candecide && props.exportform !== null;
-  const locked = new Set(list.filter((row) => !row.selectable).map((row) => row.id));
-  const chosen = list.filter((row) => selected.has(row.id));
+  const locked = new Set(list.filter((row) => misfit || !row.selectable).map((row) => row.id));
+  const chosen = list.filter((row) => !bandwriting && selected.has(row.id) && !locked.has(row.id));
   const onSelect = /* @__PURE__ */ __name((id, on) => setSelected((before) => {
     const next = new Set(before);
     if (on && !locked.has(id)) {
@@ -557,7 +585,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 914,
+        lineNumber: 970,
         columnNumber: 13
       }
     ) : /* @__PURE__ */ jsxDEV(
@@ -568,8 +596,8 @@ const HubView = /* @__PURE__ */ __name((props) => {
         identity,
         rows: list,
         widths,
-        sort: rows.sort,
-        direction: rows.direction,
+        sort: current.sort,
+        direction: current.direction,
         selection,
         onInspect,
         onSort,
@@ -580,7 +608,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 924,
+        lineNumber: 980,
         columnNumber: 13
       }
     );
@@ -594,7 +622,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
     fixed: key === "worker"
   }));
   const workers = new Set(chosen.map((row) => row.userid)).size;
-  const facts = listFacts(rows, filters);
+  const facts = listFacts(rows, filters, bandwriting || misfit);
   return /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-root", ref: root, "data-region": "local-evidencehub-hubview", children: [
     /* @__PURE__ */ jsxDEV(
       Band,
@@ -613,7 +641,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 954,
+        lineNumber: 1010,
         columnNumber: 13
       }
     ),
@@ -683,7 +711,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 965,
+        lineNumber: 1021,
         columnNumber: 13
       }
     ),
@@ -692,16 +720,15 @@ const HubView = /* @__PURE__ */ __name((props) => {
       {
         labels,
         loading: rowsloading || writing,
-        loaded: rows !== null,
+        ...regionFacts(labels, rows, unread, unsaved),
         error: rowserror,
-        total: rows?.total ?? 0,
         filtered,
         cards,
         narrow,
         skeleton: { columns: skeleton, lead: "worker", widths, sizing: SIZING },
         dock: rows !== null && decides && chosen.length > 0 ? /* @__PURE__ */ jsxDEV(Dock, { labels, count: chosen.length, workers, posting, onExport }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-          lineNumber: 1038,
+          lineNumber: 1093,
           columnNumber: 21
         }) : null,
         onRetry: () => retry({ rows: true, facets: true, band: false }),
@@ -711,7 +738,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1027,
+        lineNumber: 1083,
         columnNumber: 13
       }
     ),
@@ -732,13 +759,13 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1045,
+        lineNumber: 1100,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-    lineNumber: 953,
+    lineNumber: 1009,
     columnNumber: 9
   });
 }, "HubView");

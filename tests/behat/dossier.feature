@@ -44,6 +44,7 @@ Feature: Readiness dossiers
     And I should see "Readiness matrix"
     And I should see "Ana Souza" in the ".local-evidencehub-matrix" "css_element"
     And I run all adhoc tasks
+    And the last readiness dossier export should be ready
     And I reload the page
     And I open the notification popover
     And I should see "Your readiness dossiers are ready" in the "#nav-notification-popover-container" "css_element"

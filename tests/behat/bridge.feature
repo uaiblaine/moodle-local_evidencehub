@@ -39,3 +39,4 @@ Feature: The validity pills in the plan overview
     Then I should see "Validity: Compliant, 2099-01-01" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Heights')]" "xpath_element"
     And I should see "Validity: Restricted" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Health')]" "xpath_element"
     And I should not see "Validity: Compliant, 2099-01-01" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Health')]" "xpath_element"
+    And I should not see "2099-01-01" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Health')]" "xpath_element"

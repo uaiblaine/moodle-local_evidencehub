@@ -17,6 +17,7 @@
 namespace local_evidencehub\task;
 
 use core_files\archive_writer;
+use local_evidencehub\event\dossier_export_failed;
 use local_evidencehub\event\dossier_exported;
 use local_evidencehub\local\dossier_builder;
 use local_evidencehub\local\dossier_config;
@@ -51,7 +52,8 @@ class build_dossier_export extends \core\task\adhoc_task {
     /**
      * Build the export, or mark it failed and tell the requester; once built, announce it.
      *
-     * A failure is not retried: the requester was told and can ask again. Once the export is committed
+     * A failure is not retried: the requester was told and can ask again. Its message and place go to this task's
+     * log, its code to the site's log ({@see dossier_export_failed}). Once the export is committed
      * done, nothing that follows (the event, the message) can turn it failed: such a failure is traced.
      *
      * @return void
@@ -69,11 +71,17 @@ class build_dossier_export extends \core\task\adhoc_task {
             [$context, $file] = $this->build($export, $data);
         } catch (\Throwable $e) {
             dossier_export::fail($export);
-            mtrace('Dossier export ' . $export->id . ' failed: ' . $e->getMessage());
+            mtrace('Dossier export ' . $export->id . ' failed: ' . get_class($e) . ': ' . $e->getMessage()
+                . ' at ' . $e->getFile() . ':' . $e->getLine());
             try {
                 dossier_export::notify($export, null);
             } catch (\Throwable $notice) {
                 mtrace('Its requester could not be told: ' . $notice->getMessage());
+            }
+            try {
+                dossier_export_failed::create_from_export($export, $e)->trigger();
+            } catch (\Throwable $unlogged) {
+                mtrace('It could not be logged: ' . $unlogged->getMessage());
             }
             return;
         }
@@ -94,7 +102,7 @@ class build_dossier_export extends \core\task\adhoc_task {
      * @return array [the hub's context, the stored ZIP].
      * @throws \moodle_exception When the task runs as another user than the requester, or a check refuses.
      */
-    private function build(\stdClass $export, \stdClass $data): array {
+    protected function build(\stdClass $export, \stdClass $data): array {
         global $DB, $USER;
         if ((int) $USER->id !== (int) $export->requestedby) {
             throw new \moodle_exception('errordossiertaskuser', 'local_evidencehub');

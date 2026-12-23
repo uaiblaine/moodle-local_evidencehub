@@ -120,4 +120,45 @@ final class hub_view_source_test extends \basic_testcase {
             $view
         );
     }
+
+    /**
+     * The panel's counts stay owed until an answer brings them, whichever read asks.
+     *
+     * @return void
+     */
+    public function test_the_counts_stay_owed_until_they_come(): void {
+        $view = $this->source('hub/HubView.tsx');
+        $this->assertStringContainsString('countsowed.current = countsowed.current || facets;', $view);
+        $this->assertStringContainsString('getRows(target, what, countsowed.current)', $view);
+        $this->assertSame(1, substr_count($view, 'countsowed.current = false;'));
+        $this->assertMatchesRegularExpression('~if \(answer\.counted\) \{\s*countsowed\.current = false;~', $view);
+    }
+
+    /**
+     * A sort turns round the order asked for, not the one last answered, and its arrow shows what was asked.
+     *
+     * @return void
+     */
+    public function test_a_sort_turns_round_the_order_asked_for(): void {
+        $view = $this->source('hub/HubView.tsx');
+        $this->assertStringContainsString(
+            "query.current.sort === key && query.current.direction === 'asc' ? 'desc' : 'asc'",
+            $view
+        );
+        $this->assertMatchesRegularExpression('~sort=\{current\.sort\}\s*direction=\{current\.direction\}~', $view);
+    }
+
+    /**
+     * Rows that do not follow the filters or the accounts on show are neither downloaded nor selected, while the write
+     * waits and once it has failed.
+     *
+     * @return void
+     */
+    public function test_rows_of_other_filters_are_not_taken(): void {
+        $view = $this->source('hub/HubView.tsx');
+        $this->assertStringContainsString('listFacts(rows, filters, bandwriting || misfit)', $view);
+        $this->assertStringContainsString('downloadable: rows !== null && rows.total > 0 && !unstored,', $view);
+        $this->assertStringContainsString('list.filter((row) => misfit || !row.selectable)', $view);
+        $this->assertStringContainsString('problem: unsaved ? labels.saveerror : labels.loaderror,', $view);
+    }
 }

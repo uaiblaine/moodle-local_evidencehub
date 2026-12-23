@@ -45,7 +45,7 @@ const removed = jest.fn();
  */
 const View = (): ReactElement => {
     const [search, setSearch] = useState('');
-    const [chips, setChips] = useState<Chip[]>([{key: 'status', text: 'Expired'}]);
+    const [chips, setChips] = useState<Chip[]>([{key: 'status', text: 'Expired'}, {key: 'type', text: 'Exam'}]);
     const nothing = (): void => undefined;
 
     return (
@@ -74,10 +74,10 @@ const View = (): ReactElement => {
             onFacet={nothing}
             onRemoveChip={(key) => {
                 removed(key);
-                setChips([]);
+                setChips(chips.filter((chip) => chip.key !== key));
             }}
             onClearFilters={nothing}
-            onClearAll={nothing}
+            onClearAll={() => setChips([])}
             onColumn={nothing}
             onSet={nothing}
             onDefaultColumns={nothing}
@@ -233,4 +233,24 @@ it('keeps a search with a text open, whatever is pressed', () => {
     fireEvent.pointerUp(control('columns'));
     fireEvent.click(control('columns'));
     expect(field()?.value).toBe('Ana');
+});
+
+describe('the focus of a chip pressed', () => {
+    it('goes to the next chip, then to the Filters button, never to the page', () => {
+        for (const [name, next] of [['Remove filter Expired', 'Remove filter Exam'], ['Remove filter Exam', 'filters']]) {
+            const chip = control(name);
+            act(() => chip.focus());
+            fireEvent.click(chip);
+            expect(chip.isConnected).toBe(false);
+            expect(document.activeElement).toBe(control(next));
+        }
+    });
+
+    it('goes to the Filters button when "Clear all" takes them all, itself included', () => {
+        const clear = document.querySelector('.local-evidencehub-rview-clearall') as HTMLElement;
+        act(() => clear.focus());
+        fireEvent.click(clear);
+        expect(clear.isConnected).toBe(false);
+        expect(document.activeElement).toBe(control('filters'));
+    });
 });

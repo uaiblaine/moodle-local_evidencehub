@@ -17,6 +17,7 @@
 namespace local_evidencehub\local;
 
 use core_files\archive_writer;
+use local_evidencehub\event\dossier_export_failed;
 use local_evidencehub\event\dossier_exported;
 use local_evidencehub\task\build_dossier_export;
 
@@ -284,6 +285,7 @@ final class dossier_export {
             (new dossier_builder($context, $templateid))->build($zip, $plan, $export);
         } catch (\Throwable $e) {
             self::fail($export);
+            dossier_export_failed::create_from_export($export, $e)->trigger();
             throw $e;
         }
         self::mark_done($export, count($plan->workers), null);

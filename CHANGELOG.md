@@ -18,6 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   choice no longer loses the filters' counts asked for just before it.
 - In the same version, a failed read over an empty list says so, with "Retry", instead of "nothing matches", and
   the failures of the list and of its figures are announced to screen readers.
+- In the same version, on the hub's list: a second quick press on a heading reverses the sort; the filters' counts
+  are not left old by a sort or a page pressed while they were on their way; while a filter or the accounts chosen are
+  not saved, the error says so and the rows, which do not follow them, can be neither downloaded nor selected; a second
+  failure in a row is announced; and the focus stays in the list when a filter's chip or "Retry" goes away.
+- In the same version, a dossier export that fails is in the site's log as the event `dossier_export_failed`, with the
+  error's code, and the background task's log says which error it was and where; the requester's message is unchanged.
 
 - Version 2026100527: names (competencies, frameworks, templates, evidence, evidence types, course categories, profile
   fields and the site) are plain text on a site that has switched off "Remove HTML tags from all activity names"

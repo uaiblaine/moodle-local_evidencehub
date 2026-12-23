@@ -138,6 +138,9 @@ export const Bar = (props: BarProps): ReactElement => {
     const searchinput = useRef<HTMLInputElement | null>(null);
     const searchbutton = useRef<HTMLButtonElement | null>(null);
     const refocus = useRef(false);
+    const chiprow = useRef<HTMLDivElement | null>(null);
+    // The control of the chips' row last pressed, and which chip it was: the focus moves on once it is gone.
+    const leaving = useRef<{element: HTMLElement, at: number} | null>(null);
     const [layer, setLayer] = useState<Layer>(null);
     const [searchopen, setSearchopen] = useState(props.search !== '');
     const triggers = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -195,6 +198,17 @@ export const Bar = (props: BarProps): ReactElement => {
         }
     }, [searchopen]);
 
+    // A chip that goes hands the focus to the one that takes its place, or to the Filters button: never to the page.
+    useEffect(() => {
+        const gone = leaving.current;
+        if (gone === null || gone.element.isConnected) {
+            return;
+        }
+        leaving.current = null;
+        const left = chiprow.current?.querySelectorAll<HTMLElement>('.local-evidencehub-rview-chip');
+        (left?.[gone.at] ?? triggers.current.filters)?.focus();
+    });
+
     // Typing `/` anywhere but in a field opens the search, or moves the focus into the open one, while the
     // bar is on screen.
     useEffect(() => {
@@ -236,6 +250,17 @@ export const Bar = (props: BarProps): ReactElement => {
      * @returns {void}
      */
     const toggle = (which: Layer): void => setLayer(layer === which ? null : which);
+
+    /**
+     * Note the control of the chips' row pressed, before what it does takes it away.
+     *
+     * @param {HTMLElement} element The control.
+     * @param {number} at Which chip it is; past the last for one that is none.
+     * @returns {void}
+     */
+    const leave = (element: HTMLElement, at: number): void => {
+        leaving.current = {element, at};
+    };
 
     /**
      * Close the search field, leaving its text in force.
@@ -563,17 +588,21 @@ export const Bar = (props: BarProps): ReactElement => {
             </div>
 
             <div
+                ref={chiprow}
                 className="local-evidencehub-rview-chips"
                 data-region="local-evidencehub-chips"
                 hidden={chipcount === 0 && !props.aside}
             >
-                {chips.map((chip) => (
+                {chips.map((chip, at) => (
                     <button
                         key={chip.key}
                         type="button"
                         className="local-evidencehub-rview-chip"
                         aria-label={fill(labels.removefilter, chip.text)}
-                        onClick={() => props.onRemoveChip(chip.key)}
+                        onClick={(event) => {
+                            leave(event.currentTarget, at);
+                            props.onRemoveChip(chip.key);
+                        }}
                     >
                         <span>{chip.text}</span>
                         <Icon name="close" />
@@ -584,7 +613,10 @@ export const Bar = (props: BarProps): ReactElement => {
                         type="button"
                         className="local-evidencehub-rview-chip"
                         aria-label={fill(labels.removefilter, fill(labels.searchchip, props.search.trim()))}
-                        onClick={() => props.onSearch('')}
+                        onClick={(event) => {
+                            leave(event.currentTarget, chips.length);
+                            props.onSearch('');
+                        }}
                     >
                         <span>{fill(labels.searchchip, props.search.trim())}</span>
                         <Icon name="close" />
@@ -594,7 +626,8 @@ export const Bar = (props: BarProps): ReactElement => {
                     <button
                         type="button"
                         className="local-evidencehub-rview-clearall"
-                        onClick={() => {
+                        onClick={(event) => {
+                            leave(event.currentTarget, chipcount);
                             props.onClearAll();
                             setSearchopen(false);
                         }}

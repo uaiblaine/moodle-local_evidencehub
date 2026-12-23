@@ -32,7 +32,8 @@
  * nothing is read while one waits, a read it makes stale is dropped, and one read after the last write is
  * everybody's. A read that fails says so with a retry. A write that fails stays pending, kind by kind (the filters,
  * the preference): the rows say so, the control keeps the choice, and the next thing the reader does, the retry
- * included, sends it again first. What else was asked meanwhile is read whether it lands or not.
+ * included, sends it again first. What else was asked meanwhile is read whether it lands or not. While a filter or
+ * the accounts chosen are not stored, the rows are not those the chips name: they are neither downloaded nor selected.
  *
  * One request is in flight per region in effect: core's ajax cannot abort, so each region numbers its
  * requests and drops any answer but the newest. The search is sent 300 ms after the last key, from two
@@ -203,23 +204,42 @@ const settingsOf = (rows: RowsAnswer | null): {allcolumns: Column[], usedefault:
 
 /**
  * What the bar and the band read off the rows in force: the sort the server applied, whether a download is offered
- * (rows have arrived and there are some), and the status the stored filter holds, which the band lists even at 0.
+ * (rows have arrived, there are some, and they are those the filters on show name), and the status the stored
+ * filter holds, which the band lists even at 0.
  *
  * @param {object|null} rows The last rows answer, or null before the first.
  * @param {Array} filters The report's filters as the panel draws them.
+ * @param {boolean} unstored Whether a filter or the accounts chosen are not stored, so the server reads others.
  * @returns {object} sort, direction, downloadable, chosenstatus.
  */
-const listFacts = (rows: RowsAnswer | null, filters: Filter[]): {sort: string, direction: '' | 'asc' | 'desc',
+const listFacts = (rows: RowsAnswer | null, filters: Filter[], unstored: boolean): {sort: string, direction: '' | 'asc' | 'desc',
         downloadable: boolean, chosenstatus: string} => {
     const statusfilter = filters.find((filter) => filter.name === STATUS_FILTER && filter.applied);
 
     return {
         sort: rows?.sort ?? '',
         direction: rows?.direction ?? '',
-        downloadable: rows !== null && rows.total > 0,
+        downloadable: rows !== null && rows.total > 0 && !unstored,
         chosenstatus: statusfilter ? chosenValue(statusfilter) : '',
     };
 };
+
+/**
+ * What the rows' region says of the rows in force. No rows is an answer only for what was asked last: until that is
+ * read, the region has none to show and draws its skeleton, or the error.
+ *
+ * @param {object} labels The strings.
+ * @param {object|null} rows The last rows answer, or null before the first.
+ * @param {boolean} unread Whether the answer is for something other than what was asked last.
+ * @param {boolean} unsaved Whether a choice of the reader's was not saved.
+ * @returns {object} loaded, total, problem.
+ */
+const regionFacts = (labels: Record<string, string>, rows: RowsAnswer | null, unread: boolean,
+        unsaved: boolean): {loaded: boolean, total: number, problem: string} => ({
+    loaded: rows !== null && !(unread && rows.total === 0),
+    total: rows?.total ?? 0,
+    problem: unsaved ? labels.saveerror : labels.loaderror,
+});
 
 /**
  * The hub's view.
@@ -251,6 +271,8 @@ const HubView = (props: ViewProps): ReactElement => {
     const [answered, setAnswered] = useState<RowsAnswer | null>(null);
     const [rowsloading, setRowsloading] = useState(true);
     const [rowserror, setRowserror] = useState(false);
+    // Whether the rows on screen, none included, answer for something other than what was asked last.
+    const [unread, setUnread] = useState(false);
     const [summary, setSummary] = useState<SummaryAnswer | null>(null);
     const [bandloading, setBandloading] = useState(true);
     const [banderror, setBanderror] = useState(false);
@@ -265,6 +287,9 @@ const HubView = (props: ViewProps): ReactElement => {
     const queued = useRef(0);
     const newest = useRef<Record<string, Repeat>>({});
     const failed = useRef<Record<string, Repeat>>({});
+    // What failed, for the reader: a choice that was not saved, and whether it names another set of rows.
+    const [unsaved, setUnsaved] = useState(false);
+    const [misfit, setMisfit] = useState(false);
     // The filters the reader asked for, until an answer read with them is drawn; null while the answer's own stand.
     const wanted = useRef<Filter[] | null>(null);
     const [asked, setAsked] = useState<Filter[] | null>(null);
@@ -281,7 +306,8 @@ const HubView = (props: ViewProps): ReactElement => {
     const ids = useRef(new Map<string, number>());
     const rowsseq = useRef(0);
     const bandseq = useRef(0);
-    const rowsfacets = useRef(false);
+    // The panel's counts asked for and not drawn yet: any read of the rows asks for them until one brings them.
+    const countsowed = useRef(false);
     const rowshold = useRef<(() => void) | null>(null);
     const bandhold = useRef<(() => void) | null>(null);
     const searchtimer = useRef<number | null>(null);
@@ -330,16 +356,21 @@ const HubView = (props: ViewProps): ReactElement => {
      */
     const loadRows = useCallback((what: RowsQuery, facets: boolean): void => {
         const seq = ++rowsseq.current;
-        rowsfacets.current = facets;
+        countsowed.current = countsowed.current || facets;
         if (!rowshold.current) {
             rowshold.current = hold('local_evidencehub/hub:rows');
         }
         setRowsloading(true);
-        getRows(target, what, facets).then((answer) => {
+        if (Object.keys(failed.current).length === 0) {
+            // Taken away as the read starts, so a second failure is a new alert.
+            setRowserror(false);
+        }
+        getRows(target, what, countsowed.current).then((answer) => {
             if (seq !== rowsseq.current) {
                 return;
             }
             if (answer.counted) {
+                countsowed.current = false;
                 setCounted(Object.fromEntries(answer.filters.map((filter) => [filter.name, filter])));
             }
             if (!widthsread.current) {
@@ -368,11 +399,13 @@ const HubView = (props: ViewProps): ReactElement => {
                 return kept.length === before.size ? before : new Set(kept);
             });
             setRowserror(Object.keys(failed.current).length > 0);
+            setUnread(Object.keys(failed.current).length > 0);
             setRowsloading(false);
             return;
         }).catch(() => {
             if (seq === rowsseq.current) {
                 setRowserror(true);
+                setUnread(true);
                 setRowsloading(false);
             }
         });
@@ -390,6 +423,7 @@ const HubView = (props: ViewProps): ReactElement => {
             bandhold.current = hold('local_evidencehub/hub:band');
         }
         setBandloading(true);
+        setBanderror(false);
         getSummary(target, what.scope, what.search).then((answer) => {
             if (seq === bandseq.current) {
                 setSummary(answer);
@@ -569,6 +603,18 @@ const HubView = (props: ViewProps): ReactElement => {
     };
 
     /**
+     * Say what failed as it stands: whether any choice is not saved, and whether one of them is a filter or the
+     * accounts, so the rows are not those the reader sees named.
+     *
+     * @returns {void}
+     */
+    const noteFailed = (): void => {
+        setUnsaved(Object.keys(failed.current).length > 0);
+        setMisfit(failed.current[FILTERS] !== undefined
+            || (failed.current[PREFERENCE] !== undefined && gridasked.current.suspended !== undefined));
+    };
+
+    /**
      * Write something the rows depend on, then read what it moves once no other write waits. The regions dim at the
      * press: the write is a round trip of its own, and the reader would otherwise wait for it with nothing moving.
      * Each write of a kind carries that kind whole, so a newer one stands for those before it: only the newest is
@@ -592,9 +638,13 @@ const HubView = (props: ViewProps): ReactElement => {
         setWriting(true);
         newest.current[key] = again;
         delete failed.current[key];
+        if (Object.keys(failed.current).length === 0) {
+            setRowserror(false);
+        }
+        noteFailed();
         // A read in flight was asked before this choice: its answer is not drawn, and another is owed for it.
         if (rowshold.current !== null) {
-            owe({rows: true, facets: rowsfacets.current, band: false});
+            owe({...NOTHING, rows: true});
         }
         rowsseq.current += 1;
         if (another) {
@@ -613,6 +663,9 @@ const HubView = (props: ViewProps): ReactElement => {
         }).catch(() => {
             if (newest.current[key] === again) {
                 failed.current[key] = again;
+                if (another) {
+                    setSelected(new Set<number>());
+                }
             }
         }).finally(() => {
             writes.current -= 1;
@@ -621,7 +674,9 @@ const HubView = (props: ViewProps): ReactElement => {
                 setBandwriting(false);
                 if (Object.keys(failed.current).length > 0) {
                     setRowserror(true);
+                    setUnread(true);
                 }
+                noteFailed();
                 const what = owed.current;
                 owed.current = NOTHING;
                 setCurrent(query.current);
@@ -806,14 +861,14 @@ const HubView = (props: ViewProps): ReactElement => {
     const onPreset = (preset: Preset): void => ask({columns: {usedefault: false, keys: preset.columns}});
 
     /**
-     * Sort by a column: a second press on the sorted one turns the order round.
+     * Sort by a column: a second press on the sorted one turns the order round, whether the first is answered or not.
+     * The arrow is the order asked for, drawn at the press.
      *
      * @param {string} key The column key.
      * @returns {void}
      */
     const onSort = (key: string): void => {
-        const sorted = rows?.sort ?? '';
-        const direction = sorted === key && rows?.direction === 'asc' ? 'desc' : 'asc';
+        const direction = query.current.sort === key && query.current.direction === 'asc' ? 'desc' : 'asc';
         run({sort: key, direction, page: 0}, false);
     };
 
@@ -834,8 +889,9 @@ const HubView = (props: ViewProps): ReactElement => {
         [rows, idOf],
     );
     const decides = candecide && props.exportform !== null;
-    const locked = new Set(list.filter((row) => !row.selectable).map((row) => row.id));
-    const chosen = list.filter((row) => selected.has(row.id));
+    // Rows the filters on show do not name are not selected: the page's box would take them unseen.
+    const locked = new Set(list.filter((row) => misfit || !row.selectable).map((row) => row.id));
+    const chosen = list.filter((row) => !bandwriting && selected.has(row.id) && !locked.has(row.id));
     /**
      * Select or release one row; a row that may not be selected is never added.
      *
@@ -927,8 +983,8 @@ const HubView = (props: ViewProps): ReactElement => {
                 identity={identity}
                 rows={list}
                 widths={widths}
-                sort={rows.sort}
-                direction={rows.direction}
+                sort={current.sort}
+                direction={current.direction}
                 selection={selection}
                 onInspect={onInspect}
                 onSort={onSort}
@@ -947,7 +1003,7 @@ const HubView = (props: ViewProps): ReactElement => {
     }));
     const workers = new Set(chosen.map((row) => row.userid)).size;
     // Nothing acts on the rows before the first ones have arrived: no Download (listFacts()), no dock (below).
-    const facts = listFacts(rows, filters);
+    const facts = listFacts(rows, filters, bandwriting || misfit);
 
     return (
         <div className="local-evidencehub-rview-root" ref={root} data-region="local-evidencehub-hubview">
@@ -1027,9 +1083,8 @@ const HubView = (props: ViewProps): ReactElement => {
             <RowsRegion
                 labels={labels}
                 loading={rowsloading || writing}
-                loaded={rows !== null}
+                {...regionFacts(labels, rows, unread, unsaved)}
                 error={rowserror}
-                total={rows?.total ?? 0}
                 filtered={filtered}
                 cards={cards}
                 narrow={narrow}

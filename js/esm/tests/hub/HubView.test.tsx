@@ -49,8 +49,8 @@ const PROPS: ViewProps = {
     searchmin: 2,
     matrixurl: '',
     tableurl: '',
-    downloadurl: '',
-    formats: [],
+    downloadurl: 'https://example.com/index.php?contextid=5',
+    formats: [{value: 'csv', label: 'CSV'}],
     exportform: {action: 'https://example.com/index.php', sesskey: 'x'},
     labels: LABELS,
 };
@@ -443,15 +443,21 @@ describe('a failed write', () => {
 
     it('is never sent after a newer one of its kind, and a retry reads nothing while that one waits', async() => {
         await mount(rowsAnswer(['Ana']));
+        press('[role="radio"]', 'all');
+        await answer(to(ROWS)[1], rowsAnswer(['Ana']));
+        await fail(to(SUMMARY)[1]);
         press('[role="radio"]', 'Expired');
         await fail(to(FILTERS)[0]);
         press('[role="radio"]', 'Exam');
-        fireEvent.click(region().querySelector('[role="alert"] button') as HTMLElement);
-        expect(to(ROWS)).toHaveLength(1);
+        // The band's own retry is still there while the newer write waits.
+        fireEvent.click(at('[data-region="local-evidencehub-band"] [role="alert"] button'));
+        expect(to(SUMMARY)).toHaveLength(2);
+        expect(to(ROWS)).toHaveLength(2);
         await answer(to(FILTERS)[1], true);
         expect(to(FILTERS)).toHaveLength(2);
         expect(values(1)).toEqual(BOTH);
-        expect(to(ROWS)).toHaveLength(2);
+        expect(to(ROWS)).toHaveLength(3);
+        expect(to(SUMMARY)).toHaveLength(3);
     });
 
     it('of the columns holds back no filter, and is sent again with the widths of now', async() => {
@@ -508,6 +514,164 @@ describe('a failed write', () => {
             expect(to(ROWS)[2].args).toMatchObject({search: ''});
         } finally {
             jest.useRealTimers();
+        }
+    });
+});
+
+/**
+ * The heading of the workers' column.
+ *
+ * @returns {HTMLElement} The heading.
+ */
+const heading = (): HTMLElement => at('thead th[data-column="worker"]');
+
+/**
+ * Press the workers' heading.
+ *
+ * @returns {void}
+ */
+const sort = (): void => {
+    fireEvent.click(heading().querySelector('button') as HTMLElement);
+};
+
+describe('the panel\'s counts', () => {
+    it('are asked for again by the sort that drops the read bringing them, and only until they come', async() => {
+        await mount(rowsAnswer(['Ana']));
+        press('[role="radio"]', 'all');
+        sort();
+        expect(to(ROWS)[2].args).toMatchObject({scope: 'all', sort: 'worker', facets: true});
+        await answer(to(ROWS)[2], rowsAnswer(['Ana'], {filters: [
+            {...STATUS, options: [{value: '3', label: 'Expired', count: 7}]}, TYPE,
+        ]}));
+        expect(shell.textContent).toContain('Expired 7');
+        // The control: counted once, a sort alone asks for none.
+        sort();
+        expect(to(ROWS)[3].args).toMatchObject({facets: false});
+    });
+
+    it('are asked for again by the sort pressed after the read bringing them failed', async() => {
+        await mount(rowsAnswer(['Ana']));
+        press('[role="radio"]', 'all');
+        await fail(to(ROWS)[1]);
+        sort();
+        expect(to(ROWS)[2].args).toMatchObject({scope: 'all', sort: 'worker', facets: true});
+    });
+});
+
+describe('the sort', () => {
+    it('turns round on a second press made before the first is answered, its arrow drawn at each press', async() => {
+        await mount(rowsAnswer(['Ana']));
+        expect(heading().getAttribute('aria-sort')).toBe('none');
+        sort();
+        expect(to(ROWS)[1].args).toMatchObject({sort: 'worker', direction: 'asc'});
+        expect(heading().getAttribute('aria-sort')).toBe('ascending');
+        sort();
+        expect(to(ROWS)[2].args).toMatchObject({sort: 'worker', direction: 'desc'});
+        expect(heading().getAttribute('aria-sort')).toBe('descending');
+    });
+
+    it('turns round on a second press made after the first failed', async() => {
+        await mount(rowsAnswer(['Ana']));
+        sort();
+        await fail(to(ROWS)[1]);
+        sort();
+        expect(to(ROWS)[2].args).toMatchObject({sort: 'worker', direction: 'desc'});
+    });
+});
+
+describe('rows that do not follow the filters on show', () => {
+    /**
+     * The download links offered.
+     *
+     * @returns {number} How many.
+     */
+    const downloads = (): number => shell.querySelectorAll('a[href*="download=csv"]').length;
+
+    it('are not downloaded or selected, while the write waits and once it has failed, and the error says why', async() => {
+        await mount(rowsAnswer(['Ana', 'Bia']));
+        expect(downloads()).toBe(1);
+        expect(shell.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(2);
+        press('[role="radio"]', 'Expired');
+        expect(downloads()).toBe(0);
+        fireEvent.click(at('tbody input[type="checkbox"]'));
+        expect(at('[data-region="local-evidencehub-dock"]')).toBeNull();
+        await fail(to(FILTERS)[0]);
+        expect(downloads()).toBe(0);
+        expect(shell.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(0);
+        expect((at('thead input[type="checkbox"]') as HTMLInputElement).disabled).toBe(true);
+        expect(at('[data-region="local-evidencehub-dock"]')).toBeNull();
+        expect(region().querySelector('[role="alert"]')?.textContent).toContain('saveerror');
+        // Read all the same, without the filter: still not what the chips say.
+        sort();
+        await fail(to(FILTERS)[1]);
+        await answer(to(ROWS)[1], rowsAnswer(['Ana', 'Bia']));
+        expect(chips()).toBe(1);
+        expect(downloads()).toBe(0);
+        fireEvent.click(region().querySelector('[role="alert"] button') as HTMLElement);
+        await answer(to(FILTERS)[2], true);
+        await answer(to(ROWS)[2], rowsAnswer(['Ana'], {filters: [set(STATUS, '3'), TYPE]}));
+        expect(downloads()).toBe(1);
+        expect(shell.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(1);
+    });
+
+    it('are those of a failed accounts choice too, not those of a failed column', async() => {
+        await mount(rowsAnswer(['Ana']));
+        fireEvent.click(box('issuer'));
+        await fail(to(PREFERENCE)[0]);
+        expect(region().querySelector('[role="alert"]')?.textContent).toContain('saveerror');
+        expect(downloads()).toBe(1);
+        press('[role="radio"]', 'includesuspended');
+        await fail(to(PREFERENCE)[1]);
+        expect(downloads()).toBe(0);
+    });
+
+    it('are said to be unread, not unsaved, when only the read failed', async() => {
+        await mount(rowsAnswer(['Ana']));
+        sort();
+        await fail(to(ROWS)[1]);
+        expect(region().querySelector('[role="alert"]')?.textContent).toContain('loaderror');
+        expect(downloads()).toBe(1);
+    });
+});
+
+describe('a retry', () => {
+    it('takes the error away as it starts, so a second failure is announced, and never says "nothing matches"', async() => {
+        await mount(rowsAnswer([]));
+        press('[role="radio"]', 'all');
+        await fail(to(ROWS)[1]);
+        await fail(to(SUMMARY)[1]);
+        const retries = shell.querySelectorAll<HTMLElement>('[role="alert"] button');
+        expect(retries).toHaveLength(2);
+        retries.forEach((button) => fireEvent.click(button));
+        expect(shell.querySelectorAll('[role="alert"]')).toHaveLength(0);
+        expect(region().querySelector('.local-evidencehub-rview-empty')).toBeNull();
+        await fail(to(ROWS)[2]);
+        await fail(to(SUMMARY)[2]);
+        expect(shell.querySelectorAll('[role="alert"]')).toHaveLength(2);
+    });
+
+    it('of a write takes the error away as it starts', async() => {
+        await mount(rowsAnswer([]));
+        press('[role="radio"]', 'Expired');
+        await fail(to(FILTERS)[0]);
+        fireEvent.click(region().querySelector('[role="alert"] button') as HTMLElement);
+        expect(region().querySelector('[role="alert"]')).toBeNull();
+        expect(region().querySelector('.local-evidencehub-rview-empty')).toBeNull();
+        await fail(to(FILTERS)[1]);
+        expect(region().querySelector('[role="alert"]')).not.toBeNull();
+    });
+
+    it('leaves the focus on the region whose error it takes away', async() => {
+        shell = render(<HubView {...PROPS} />).container;
+        await fail(to(ROWS)[0]);
+        await fail(to(SUMMARY)[0]);
+        const band = at('[data-region="local-evidencehub-band"]');
+        const retries = Array.from(shell.querySelectorAll<HTMLElement>('[role="alert"] button'));
+        for (const [button, place] of [[retries[0], band], [retries[1], region()]]) {
+            act(() => button.focus());
+            fireEvent.click(button);
+            expect(button.isConnected).toBe(false);
+            expect(document.activeElement).toBe(place);
         }
     });
 });

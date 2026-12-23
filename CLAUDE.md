@@ -133,7 +133,7 @@ classes/reportbuilder/ local/systemreports: hub_pairs (the list), headless_table
                   evidence_details; datasource/validity (custom reports)
 classes/form/     evidence (core evidence + details in one submit), verify, policy (dynamic forms)
 classes/event/    evidence_details_updated, evidence_verified, evidence_rejected, validity_status_changed,
-                  validity_policy_updated, dossier_exported, dossier_revoked, hub_downloaded
+                  validity_policy_updated, dossier_exported, dossier_export_failed, dossier_revoked, hub_downloaded
 classes/task/     evaluate_validity, reconcile_validity, recompute_scope (ad hoc),
                   build_dossier_export (ad hoc, as the requester), cleanup_dossier_exports,
                   send_weekly_digest, send_verification_request (ad hoc, one queued per evidence)
@@ -254,9 +254,12 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
 - **The list's newest choice wins** (`HubView`): core's filter store is replaced whole, so a filter is built on `wanted`
   and a column on `gridasked`, never on the last answer; writes go one at a time (`inTurn()`), a read waits for them,
   and a failed one is sent again before the next read. A new write the rows depend on goes through `writeThenRead()`.
+  While a filter or the accounts are not stored (`misfit`), nothing takes the rows: no download, no selection.
 
 ## Testing notes
 
+- **PHP 8.4 with `opcache.jit=1235` cannot draw a QR code** (TCPDF's `qrcode.php`; tracing and no JIT can), so no dossier
+  is built there. setup-php turns that mode on with `opcache.enable_cli=1`: read `ini-values` before blaming a CI run.
 - **Jest** runs `js/esm/tests` under core's own `jest.config.js`: `mdl ci moodle-local_evidencehub --only jest`.
 - `tests/generator/lib.php` writes rows directly (`create_meta()` creates the core evidence too);
   move each method onto the real API when its stage lands. `create_meta()` stays direct on

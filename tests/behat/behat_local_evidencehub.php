@@ -81,6 +81,36 @@ class behat_local_evidencehub extends behat_base {
     }
 
     /**
+     * Require the last dossier export to be done, or fail with what its task logged: the page only says it failed.
+     *
+     * @Then /^the last readiness dossier export should be ready$/
+     * @return void
+     * @throws ExpectationException When there is none, or it is not done.
+     */
+    public function the_last_readiness_dossier_export_should_be_ready(): void {
+        global $DB;
+        $exports = $DB->get_records('local_evidencehub_export', null, 'id DESC', 'id, status', 0, 1);
+        $export = reset($exports);
+        if ($export && (int) $export->status === \local_evidencehub\local\export::STATUS_DONE) {
+            return;
+        }
+        $logs = $DB->get_records(
+            'task_log',
+            ['classname' => \local_evidencehub\task\build_dossier_export::class],
+            'id DESC',
+            'id, output',
+            0,
+            1
+        );
+        $log = reset($logs);
+        throw new ExpectationException(
+            'The last dossier export is not ready' . ($export ? ' (status ' . $export->status . ')' : ': there is none')
+                . '. Its task logged: ' . ($log ? $log->output : 'nothing'),
+            $this->getSession()
+        );
+    }
+
+    /**
      * Scroll the page so that an element sits in the middle of the window.
      *
      * The bulk dock is sticky at the bottom of the window while the rows below it are still to scroll by, so
