@@ -29,7 +29,7 @@
 import type {ReactElement} from 'react';
 import {Cards as DataCards} from '../datareport/Cards';
 import type {CardContent} from '../datareport/Cards';
-import {Lines} from '../datareport/cells';
+import {Html, Lines} from '../datareport/cells';
 import type {Selection} from '../datareport/types';
 import {IdentityLines, InspectButton, StatusLabel, cellHtml} from './cells';
 import type {Column, PairRow} from './types';
@@ -56,7 +56,7 @@ type CardsProps = {
 const KeyedLine = ({row, column}: {row: PairRow, column: Column}): ReactElement => (
     <div className="local-evidencehub-rview-card-line">
         <span className="local-evidencehub-rview-card-key">{column.title}</span>
-        <span className="local-evidencehub-rview-inline" dangerouslySetInnerHTML={{__html: cellHtml(row, column.key)}} />
+        <Html name="local-evidencehub-rview-inline" html={cellHtml(row, column.key)} />
     </div>
 );
 
@@ -87,10 +87,7 @@ const content = (labels: Record<string, string>, columns: Column[], identity: Co
         head: (
             <>
                 <div className="local-evidencehub-rview-card-who">
-                    <span
-                        className="local-evidencehub-rview-card-name"
-                        dangerouslySetInnerHTML={{__html: cellHtml(row, 'worker')}}
-                    />
+                    <Html name="local-evidencehub-rview-card-name" html={cellHtml(row, 'worker')} />
                     <IdentityLines row={row} identity={identity} />
                 </div>
                 <InspectButton row={row} label={labels.inspect} onInspect={onInspect} />
@@ -99,10 +96,7 @@ const content = (labels: Record<string, string>, columns: Column[], identity: Co
         lines: (
             <>
                 <div className="local-evidencehub-rview-card-line">
-                    <span
-                        className="local-evidencehub-rview-inline"
-                        dangerouslySetInnerHTML={{__html: cellHtml(row, 'competency')}}
-                    />
+                    <Html name="local-evidencehub-rview-inline" html={cellHtml(row, 'competency')} />
                     {shown('status') ? <StatusLabel row={row} /> : null}
                 </div>
                 {expiry ? <KeyedLine row={row} column={expiry} /> : null}

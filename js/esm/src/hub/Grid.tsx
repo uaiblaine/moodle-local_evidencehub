@@ -28,6 +28,7 @@
 
 import type {ReactElement} from 'react';
 import {Grid as DataGrid} from '../datareport/Grid';
+import {Html} from '../datareport/cells';
 import type {Selection} from '../datareport/types';
 import {CellContent, IdentityLines, InspectButton, SIZING, cellHtml} from './cells';
 import type {Column, PairRow} from './types';
@@ -68,10 +69,7 @@ export const Grid = ({labels, columns, identity, rows, widths, sort, direction, 
         renderLead={(row) => (
             <div className="local-evidencehub-rview-who">
                 <div className="local-evidencehub-rview-who-text">
-                    <span
-                        className="local-evidencehub-rview-c"
-                        dangerouslySetInnerHTML={{__html: cellHtml(row, 'worker')}}
-                    />
+                    <Html name="local-evidencehub-rview-c" html={cellHtml(row, 'worker')} />
                     <IdentityLines row={row} identity={identity} />
                 </div>
                 <InspectButton row={row} label={labels.inspect} onInspect={onInspect} />

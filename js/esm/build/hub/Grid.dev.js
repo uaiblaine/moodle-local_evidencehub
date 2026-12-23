@@ -14,6 +14,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { Grid as DataGrid } from "../datareport/Grid";
+import { Html } from "../datareport/cells";
 import { CellContent, IdentityLines, InspectButton, SIZING, cellHtml } from "./cells";
 const Grid = /* @__PURE__ */ __name(({
   labels,
@@ -42,43 +43,34 @@ const Grid = /* @__PURE__ */ __name(({
     selection,
     renderLead: (row) => /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-who", children: [
       /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-who-text", children: [
-        /* @__PURE__ */ jsxDEV(
-          "span",
-          {
-            className: "local-evidencehub-rview-c",
-            dangerouslySetInnerHTML: { __html: cellHtml(row, "worker") }
-          },
-          void 0,
-          false,
-          {
-            fileName: "public/local/evidencehub/js/esm/src/hub/Grid.tsx",
-            lineNumber: 71,
-            columnNumber: 21
-          }
-        ),
+        /* @__PURE__ */ jsxDEV(Html, { name: "local-evidencehub-rview-c", html: cellHtml(row, "worker") }, void 0, false, {
+          fileName: "public/local/evidencehub/js/esm/src/hub/Grid.tsx",
+          lineNumber: 72,
+          columnNumber: 21
+        }),
         /* @__PURE__ */ jsxDEV(IdentityLines, { row, identity }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Grid.tsx",
-          lineNumber: 75,
+          lineNumber: 73,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Grid.tsx",
-        lineNumber: 70,
+        lineNumber: 71,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(InspectButton, { row, label: labels.inspect, onInspect }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Grid.tsx",
-        lineNumber: 77,
+        lineNumber: 75,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Grid.tsx",
-      lineNumber: 69,
+      lineNumber: 70,
       columnNumber: 13
     }),
     renderCell: (row, column) => /* @__PURE__ */ jsxDEV(CellContent, { row, column: column.key }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Grid.tsx",
-      lineNumber: 80,
+      lineNumber: 78,
       columnNumber: 38
     }),
     onSort,
@@ -89,7 +81,7 @@ const Grid = /* @__PURE__ */ __name(({
   false,
   {
     fileName: "public/local/evidencehub/js/esm/src/hub/Grid.tsx",
-    lineNumber: 58,
+    lineNumber: 59,
     columnNumber: 5
   }
 ), "Grid");

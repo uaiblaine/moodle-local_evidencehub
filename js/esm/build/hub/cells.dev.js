@@ -14,7 +14,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { Lines } from "../datareport/cells";
+import { Html, Lines } from "../datareport/cells";
 import { Icon } from "../datareport/icons";
 import { makeSizing } from "../datareport/sizing";
 import { plain } from "../datareport/str";
@@ -74,7 +74,7 @@ const StatusLabel = /* @__PURE__ */ __name(({ row }) => {
       lineNumber: 131,
       columnNumber: 42
     }) : null,
-    /* @__PURE__ */ jsxDEV("span", { dangerouslySetInnerHTML: { __html: html } }, void 0, false, {
+    /* @__PURE__ */ jsxDEV(Html, { html }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/hub/cells.tsx",
       lineNumber: 132,
       columnNumber: 13
@@ -116,21 +116,11 @@ const InspectButton = /* @__PURE__ */ __name(({ row, label, onInspect }) => row.
 ) : null, "InspectButton");
 const IdentityLines = /* @__PURE__ */ __name(({ row, identity }) => /* @__PURE__ */ jsxDEV(Fragment, { children: identity.map((column) => {
   const html = cellHtml(row, column.key);
-  return html === "" ? null : /* @__PURE__ */ jsxDEV(
-    "span",
-    {
-      className: "local-evidencehub-rview-sub",
-      title: plain(html),
-      dangerouslySetInnerHTML: { __html: html }
-    },
-    column.key,
-    false,
-    {
-      fileName: "public/local/evidencehub/js/esm/src/hub/cells.tsx",
-      lineNumber: 182,
-      columnNumber: 17
-    }
-  );
+  return html === "" ? null : /* @__PURE__ */ jsxDEV(Html, { name: "local-evidencehub-rview-sub", title: plain(html), html }, column.key, false, {
+    fileName: "public/local/evidencehub/js/esm/src/hub/cells.tsx",
+    lineNumber: 182,
+    columnNumber: 17
+  });
 }) }, void 0, false, {
   fileName: "public/local/evidencehub/js/esm/src/hub/cells.tsx",
   lineNumber: 178,
