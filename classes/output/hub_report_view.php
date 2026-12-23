@@ -232,6 +232,7 @@ class hub_report_view implements renderable, templatable {
             'resetwidths' => get_string('reportviewresetwidths', 'local_evidencehub'),
             'resize' => get_string('reportviewresize', 'local_evidencehub'),
             'retry' => get_string('reportviewretry', 'local_evidencehub'),
+            'saveerror' => get_string('reportviewsaveerror', 'local_evidencehub'),
             'scope' => get_string('reportviewscope', 'local_evidencehub'),
             'scrollhint' => get_string('reportviewscrollhint', 'local_evidencehub'),
             'search' => get_string('hubsearch', 'local_evidencehub'),

@@ -25,8 +25,9 @@
  * controls' end, the scope takes a line of its own after them, and the open search takes the line.
  *
  * The open search: Escape closes it whatever it holds, the text staying in force, and gives the focus
- * back to its button; leaving it empty closes it too; the eraser clears the text and keeps it open. The
- * text in force shows as a chip only while the field is closed, so it is never said twice.
+ * back to its button; leaving it empty closes it too, under a press only as the click arrives
+ * ({@see ./press}): the capsule beside it moves; the eraser clears the text and keeps it open. The text in
+ * force shows as a chip only while the field is closed, so it is never said twice.
  *
  * What differs between views arrives as props: the scope's values, the facets and their values with
  * the callback that writes a change where the view keeps its filters, the chips of the filters in
@@ -50,6 +51,7 @@ import type {KeyboardEvent, ReactElement, ReactNode} from 'react';
 import {FilterPanel} from './FilterPanel';
 import {Icon} from './icons';
 import {SetItems, menuKeys} from './menus';
+import {followPress} from './press';
 import {Segmented} from './Segmented';
 import {fill, fillCount, num} from './str';
 import type {Chip, Choice, Column, ColumnSet, DownloadLink, FacetDefinition, ViewLink, ViewMode} from './types';
@@ -76,6 +78,8 @@ type BarProps = {
     tableurl: string,
     viewlinks?: ViewLink[],
     downloads: DownloadLink[],
+    /** Whether the download is held back for now: its button keeps its place, so the ones beside it do not move. */
+    downloadheld?: boolean,
     search: string,
     searchmin: number,
     searching: boolean,
@@ -136,9 +140,23 @@ export const Bar = (props: BarProps): ReactElement => {
     const searchinput = useRef<HTMLInputElement | null>(null);
     const searchbutton = useRef<HTMLButtonElement | null>(null);
     const refocus = useRef(false);
+    const chiprow = useRef<HTMLDivElement | null>(null);
+    // The control of the chips' row last pressed, and which chip it was: the focus moves on once it is gone.
+    const leaving = useRef<{element: HTMLElement, at: number} | null>(null);
     const [layer, setLayer] = useState<Layer>(null);
     const [searchopen, setSearchopen] = useState(props.search !== '');
     const triggers = useRef<Record<string, HTMLButtonElement | null>>({});
+    const [press] = useState(() => followPress('local_evidencehub/datareport:fold'));
+
+    // Captured, so a handler that stops the event hides no press.
+    useEffect(() => {
+        press.listeners.forEach(([type, listener]) => document.addEventListener(type, listener, true));
+
+        return () => {
+            press.listeners.forEach(([type, listener]) => document.removeEventListener(type, listener, true));
+            press.stop();
+        };
+    }, [press]);
 
     // A press outside the bar closes the open layer.
     useEffect(() => {
@@ -182,6 +200,17 @@ export const Bar = (props: BarProps): ReactElement => {
         }
     }, [searchopen]);
 
+    // A chip that goes hands the focus to the one that takes its place, or to the Filters button: never to the page.
+    useEffect(() => {
+        const gone = leaving.current;
+        if (gone === null || gone.element.isConnected) {
+            return;
+        }
+        leaving.current = null;
+        const left = chiprow.current?.querySelectorAll<HTMLElement>('.local-evidencehub-rview-chip');
+        (left?.[gone.at] ?? triggers.current.filters)?.focus();
+    });
+
     // Typing `/` anywhere but in a field opens the search, or moves the focus into the open one, while the
     // bar is on screen.
     useEffect(() => {
@@ -223,6 +252,17 @@ export const Bar = (props: BarProps): ReactElement => {
      * @returns {void}
      */
     const toggle = (which: Layer): void => setLayer(layer === which ? null : which);
+
+    /**
+     * Note the control of the chips' row pressed, before what it does takes it away.
+     *
+     * @param {HTMLElement} element The control.
+     * @param {number} at Which chip it is; past the last for one that is none.
+     * @returns {void}
+     */
+    const leave = (element: HTMLElement, at: number): void => {
+        leaving.current = {element, at};
+    };
 
     /**
      * Close the search field, leaving its text in force.
@@ -278,21 +318,23 @@ export const Bar = (props: BarProps): ReactElement => {
      * @param {string} icon The icon's name.
      * @param {string} name The button's accessible name.
      * @param {object|null} extra What follows the icon: a chevron or the loud counter.
+     * @param {boolean} held Whether it opens nothing for now; it keeps its place.
      * @returns {object} The button.
      */
-    const iconbutton = (which: Layer, icon: string, name: string, extra: ReactElement | null): ReactElement => (
+    const iconbutton = (which: Layer, icon: string, name: string, extra: ReactElement | null, held = false): ReactElement => (
         <button
             type="button"
             className="local-evidencehub-rview-iconbtn"
             aria-label={name}
             data-local-evidencehub-tip={name}
             aria-haspopup={which === 'filters' ? 'dialog' : 'menu'}
-            aria-expanded={layer === which}
+            aria-expanded={layer === which && !held}
+            aria-disabled={held || undefined}
             aria-controls={uid + which}
             ref={(element) => {
                 triggers.current[which ?? ''] = element;
             }}
-            onClick={() => toggle(which)}
+            onClick={() => (held ? undefined : toggle(which))}
         >
             <Icon name={icon} />
             {extra}
@@ -439,15 +481,15 @@ export const Bar = (props: BarProps): ReactElement => {
                                 <ViewLinks links={props.viewlinks ?? []} tableurl={props.tableurl} label={labels.coretable} />
                             </div>
                         </div>
-                        {props.downloads.length > 0 ? (
+                        {props.downloads.length > 0 || props.downloadheld ? (
                             <div className="local-evidencehub-rview-anchor">
-                                {iconbutton('download', 'download', labels.download, chevron)}
+                                {iconbutton('download', 'download', labels.download, chevron, props.downloadheld)}
                                 <div
                                     className="local-evidencehub-rview-menu"
                                     id={uid + 'download'}
                                     role="menu"
                                     aria-label={labels.download}
-                                    hidden={layer !== 'download'}
+                                    hidden={layer !== 'download' || props.downloadheld}
                                     onKeyDown={menuKeys}
                                 >
                                     {props.downloads.map((link) => (
@@ -489,9 +531,11 @@ export const Bar = (props: BarProps): ReactElement => {
                                         closeSearch(true);
                                     }
                                 }}
+                                // A fold that still waits for an earlier press would close it again.
+                                onFocus={press.forget}
                                 onBlur={() => {
                                     if (props.search === '') {
-                                        closeSearch(false);
+                                        press.afterPress(() => closeSearch(false));
                                     }
                                 }}
                             />
@@ -548,17 +592,21 @@ export const Bar = (props: BarProps): ReactElement => {
             </div>
 
             <div
+                ref={chiprow}
                 className="local-evidencehub-rview-chips"
                 data-region="local-evidencehub-chips"
                 hidden={chipcount === 0 && !props.aside}
             >
-                {chips.map((chip) => (
+                {chips.map((chip, at) => (
                     <button
                         key={chip.key}
                         type="button"
                         className="local-evidencehub-rview-chip"
                         aria-label={fill(labels.removefilter, chip.text)}
-                        onClick={() => props.onRemoveChip(chip.key)}
+                        onClick={(event) => {
+                            leave(event.currentTarget, at);
+                            props.onRemoveChip(chip.key);
+                        }}
                     >
                         <span>{chip.text}</span>
                         <Icon name="close" />
@@ -569,7 +617,10 @@ export const Bar = (props: BarProps): ReactElement => {
                         type="button"
                         className="local-evidencehub-rview-chip"
                         aria-label={fill(labels.removefilter, fill(labels.searchchip, props.search.trim()))}
-                        onClick={() => props.onSearch('')}
+                        onClick={(event) => {
+                            leave(event.currentTarget, chips.length);
+                            props.onSearch('');
+                        }}
                     >
                         <span>{fill(labels.searchchip, props.search.trim())}</span>
                         <Icon name="close" />
@@ -579,7 +630,8 @@ export const Bar = (props: BarProps): ReactElement => {
                     <button
                         type="button"
                         className="local-evidencehub-rview-clearall"
-                        onClick={() => {
+                        onClick={(event) => {
+                            leave(event.currentTarget, chipcount);
                             props.onClearAll();
                             setSearchopen(false);
                         }}

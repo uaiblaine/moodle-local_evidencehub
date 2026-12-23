@@ -65,7 +65,7 @@ const downloadQuery = /* @__PURE__ */ __name((scope, search, sort, direction) =>
 const Accounts = /* @__PURE__ */ __name(({ labels, suspended, onAccounts }) => /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-fgroup", "data-region": "local-evidencehub-accounts", children: [
   /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-fpanel-head", children: labels.accounts }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Bar.tsx",
-    lineNumber: 180,
+    lineNumber: 182,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV(
@@ -85,13 +85,13 @@ const Accounts = /* @__PURE__ */ __name(({ labels, suspended, onAccounts }) => /
     false,
     {
       fileName: "public/local/evidencehub/js/esm/src/hub/Bar.tsx",
-      lineNumber: 181,
+      lineNumber: 183,
       columnNumber: 9
     }
   )
 ] }, void 0, true, {
   fileName: "public/local/evidencehub/js/esm/src/hub/Bar.tsx",
-  lineNumber: 179,
+  lineNumber: 181,
   columnNumber: 5
 }), "Accounts");
 const Bar = /* @__PURE__ */ __name((props) => {
@@ -100,7 +100,8 @@ const Bar = /* @__PURE__ */ __name((props) => {
   const others = filters.filter((filter) => !choosable(filter));
   const named = /* @__PURE__ */ __name((name) => filters.find((filter) => filter.name === name), "named");
   const query = downloadQuery(props.scope, props.appliedsearch, props.sort, props.direction);
-  const downloads = props.downloadable && props.downloadurl !== "" ? props.formats.map((format) => ({
+  const offers = props.downloadable && props.downloadurl !== "";
+  const downloads = offers && !props.downloadheld ? props.formats.map((format) => ({
     key: format.value,
     label: format.label,
     href: `${props.downloadurl}&${query}&download=${encodeURIComponent(format.value)}`
@@ -126,7 +127,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
       panelnote: /* @__PURE__ */ jsxDEV(Fragment, { children: [
         /* @__PURE__ */ jsxDEV(Accounts, { labels, suspended: props.suspended, onAccounts: props.onAccounts }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Bar.tsx",
-          lineNumber: 238,
+          lineNumber: 241,
           columnNumber: 21
         }),
         others.length > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-note", children: [
@@ -134,17 +135,17 @@ const Bar = /* @__PURE__ */ __name((props) => {
           " ",
           /* @__PURE__ */ jsxDEV("a", { href: props.tableurl, children: labels.morefilters }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/hub/Bar.tsx",
-            lineNumber: 242,
+            lineNumber: 245,
             columnNumber: 29
           })
         ] }, void 0, true, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Bar.tsx",
-          lineNumber: 240,
+          lineNumber: 243,
           columnNumber: 25
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Bar.tsx",
-        lineNumber: 237,
+        lineNumber: 240,
         columnNumber: 17
       }),
       chips: filters.filter((filter) => filter.applied).map((filter) => chip(labels, filter)),
@@ -159,6 +160,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
         { key: "matrix", label: labels.matrix, href: matrixHref(props.matrixurl, props.scope), icon: "matrix" }
       ],
       downloads,
+      downloadheld: offers && props.downloadheld,
       search: props.search,
       searchmin: props.searchmin,
       searching: props.searching,
@@ -193,7 +195,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/evidencehub/js/esm/src/hub/Bar.tsx",
-      lineNumber: 225,
+      lineNumber: 228,
       columnNumber: 9
     }
   );

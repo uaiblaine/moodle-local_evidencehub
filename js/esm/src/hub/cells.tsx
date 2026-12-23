@@ -28,7 +28,7 @@
  */
 
 import type {ReactElement} from 'react';
-import {Lines} from '../datareport/cells';
+import {Html, Lines} from '../datareport/cells';
 import {Icon} from '../datareport/icons';
 import {makeSizing} from '../datareport/sizing';
 import {plain} from '../datareport/str';
@@ -129,7 +129,7 @@ export const StatusLabel = ({row}: {row: PairRow}): ReactElement | null => {
     return (
         <span className={`local-evidencehub-rview-status local-evidencehub-rview-status--${tone(row.status)}`} title={plain(html)}>
             {row.status === RESTRICTED ? <Icon name="lock" /> : null}
-            <span dangerouslySetInnerHTML={{__html: html}} />
+            <Html html={html} />
         </span>
     );
 };
@@ -179,12 +179,7 @@ export const IdentityLines = ({row, identity}: {row: PairRow, identity: Column[]
         {identity.map((column) => {
             const html = cellHtml(row, column.key);
             return html === '' ? null : (
-                <span
-                    key={column.key}
-                    className="local-evidencehub-rview-sub"
-                    title={plain(html)}
-                    dangerouslySetInnerHTML={{__html: html}}
-                />
+                <Html key={column.key} name="local-evidencehub-rview-sub" title={plain(html)} html={html} />
             );
         })}
     </>

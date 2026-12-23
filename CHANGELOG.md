@@ -8,6 +8,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Version 2026100528: the first click after opening the search of the hub's list is no longer lost. With the search
+  open and empty, a press on Filters, Columns, View or Download folded the field at once, so the button moved away
+  before it was released and nothing opened. The field now folds as the click arrives, for a mouse and for a finger;
+  leaving it with Tab still folds it at once. No database changes.
+- In the same version, the hub's list keeps the newest choice: a second filter, column or accounts choice made before the
+  first was stored could drop it, and a choice whose write failed was forgotten by "Retry". Each choice is now built
+  on the one before it, the writes go one at a time, and a failed one is sent again before the next read. A column
+  choice no longer loses the filters' counts asked for just before it.
+- In the same version, a failed read over an empty list says so, with "Retry", instead of "nothing matches", and
+  the failures of the list and of its figures are announced to screen readers.
+- In the same version, on the hub's list: a second quick press on a heading reverses the sort; the filters' counts
+  are not left old by a sort or a page pressed while they were on their way; while a filter or the accounts chosen are
+  not saved, the error says so and the rows, which do not follow them, can be neither downloaded nor selected (the
+  Download button keeps its place meanwhile); the file is in the order the heading shows; a second
+  failure in a row is announced; and the focus stays in the list when a filter's chip or "Retry" goes away.
+- In the same version, a link in a row is no longer replaced by an equal one whenever the list is drawn again, which lost
+  a press made at that moment.
+- In the same version, a dossier export that fails is in the site's log as the event `dossier_export_failed`, with the
+  error's code, and the background task's log says which error it was and where; the requester's message is unchanged.
+
 - Version 2026100527: names (competencies, frameworks, templates, evidence, evidence types, course categories, profile
   fields and the site) are plain text on a site that has switched off "Remove HTML tags from all activity names"
   (`formatstringstriptags`), where `format_string()` returns HTML even with escaping off: "R&D" was drawn as

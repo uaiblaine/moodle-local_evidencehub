@@ -15,6 +15,14 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *   again only once the write has landed, because the report reads the columns in initialise(). The
  *   "Accounts" choice is written there too, and then both regions are read again.
  *
+ * The newest choice wins. What the reader asked for is drawn at the press and kept in a ref (wanted, gridasked), so a
+ * second choice made before the first is back is built on it. The writes go one after another, whatever they write;
+ * nothing is read while one waits, a read it makes stale is dropped, and one read after the last write is
+ * everybody's. A read that fails says so with a retry. A write that fails stays pending, kind by kind (the filters,
+ * the preference): the rows say so, the control keeps the choice, and the next thing the reader does, the retry
+ * included, sends it again first. What else was asked meanwhile is read whether it lands or not. While a filter or
+ * the accounts chosen are not stored, the rows are not those the chips name: they are neither downloaded nor selected.
+ *
  * One request is in flight per region in effect: core's ajax cannot abort, so each region numbers its
  * requests and drops any answer but the newest. The search is sent 300 ms after the last key, from two
  * characters. The first load draws skeletons with aria-busy; later ones keep the old rows, dimmed, under a
@@ -47,7 +55,7 @@ import { Cards } from "./Cards";
 import { SIZING } from "./cells";
 import { Dock } from "./Dock";
 import { exportDossiers } from "./export";
-import { COMPETENCY_FILTER, STATUS_FILTER, chosen as chosenValue, withChoice, without } from "./filters";
+import { COMPETENCY_FILTER, STATUS_FILTER, allValues, chosen as chosenValue, withChoice, without } from "./filters";
 import { Grid } from "./Grid";
 import { getRows, getSummary, resetFilters, setFilters, setPreference } from "./repository";
 const SEARCH_DELAY = 300;
@@ -55,6 +63,10 @@ const WIDTH_DELAY = 500;
 const POST_GUARD = 3e3;
 const VIEW_KEY = "local_evidencehub_hub_view";
 const SKELETON_COLUMNS = ["worker", "competency", "status", "expiry", "count", "type", "issuer"];
+const FILTERS = "local_evidencehub/hub:filters";
+const PREFERENCE = "local_evidencehub/hub:preference";
+const NOTHING = { rows: false, facets: false, band: false };
+const EVERYTHING = { rows: true, facets: true, band: true };
 const widthList = /* @__PURE__ */ __name((map) => Object.entries(map).map(([key, width]) => ({ key, width })), "widthList");
 const gridOf = /* @__PURE__ */ __name((usedefault, chosen, widths) => {
   const list = widthList(widths);
@@ -63,6 +75,27 @@ const gridOf = /* @__PURE__ */ __name((usedefault, chosen, widths) => {
   }
   return { usedefault: false, columns: chosen, widths: list };
 }, "gridOf");
+const withAsked = /* @__PURE__ */ __name((answer, asked) => {
+  if (answer === null) {
+    return null;
+  }
+  const { columns: grid, suspended } = asked;
+  const preference = { ...answer.preference, suspended: suspended ?? answer.preference.suspended };
+  if (grid === void 0) {
+    return { ...answer, preference };
+  }
+  const keys = new Set(grid.keys);
+  return {
+    ...answer,
+    columns: answer.columns.map((column) => column.fixed ? column : { ...column, active: keys.has(column.key) }),
+    presets: answer.presets.map((entry) => {
+      const offered = entry.columns.filter((key) => answer.columns.some((column) => column.key === key));
+      return { ...entry, active: offered.length === keys.size && offered.every((key) => keys.has(key)) };
+    }),
+    preference: { ...preference, usedefault: grid.usedefault, columns: grid.usedefault ? [] : grid.keys }
+  };
+}, "withAsked");
+const drawnFilters = /* @__PURE__ */ __name((asked, rows, counted) => (asked ?? rows?.filters ?? []).map((filter) => counted[filter.name] ? { ...filter, options: counted[filter.name].options } : filter), "drawnFilters");
 const settingsOf = /* @__PURE__ */ __name((rows) => rows === null ? { allcolumns: [], usedefault: true, suspended: false, candecide: false } : {
   allcolumns: rows.columns,
   usedefault: rows.preference.usedefault,
@@ -72,12 +105,15 @@ const settingsOf = /* @__PURE__ */ __name((rows) => rows === null ? { allcolumns
 const listFacts = /* @__PURE__ */ __name((rows, filters) => {
   const statusfilter = filters.find((filter) => filter.name === STATUS_FILTER && filter.applied);
   return {
-    sort: rows?.sort ?? "",
-    direction: rows?.direction ?? "",
     downloadable: rows !== null && rows.total > 0,
     chosenstatus: statusfilter ? chosenValue(statusfilter) : ""
   };
 }, "listFacts");
+const regionFacts = /* @__PURE__ */ __name((labels, rows, unread, unsaved) => ({
+  loaded: rows !== null && !(unread && rows.total === 0),
+  total: rows?.total ?? 0,
+  problem: unsaved ? labels.saveerror : labels.loaderror
+}), "regionFacts");
 const HubView = /* @__PURE__ */ __name((props) => {
   const { labels, reportid } = props;
   const target = useMemo(
@@ -98,21 +134,38 @@ const HubView = /* @__PURE__ */ __name((props) => {
   const query = useRef(initial);
   const [current, setCurrent] = useState(initial);
   const [searchtext, setSearchtext] = useState("");
-  const [rows, setRows] = useState(null);
+  const [answered, setAnswered] = useState(null);
   const [rowsloading, setRowsloading] = useState(true);
   const [rowserror, setRowserror] = useState(false);
+  const [unread, setUnread] = useState(false);
   const [summary, setSummary] = useState(null);
   const [bandloading, setBandloading] = useState(true);
   const [banderror, setBanderror] = useState(false);
   const [writing, setWriting] = useState(false);
+  const [bandwriting, setBandwriting] = useState(false);
   const writes = useRef(0);
-  const [widths, setWidths] = useState({});
+  const owed = useRef(NOTHING);
+  const queue = useRef(Promise.resolve());
+  const queued = useRef(0);
+  const newest = useRef({});
+  const failed = useRef({});
+  const [unsaved, setUnsaved] = useState(false);
+  const [misfit, setMisfit] = useState(false);
+  const [outdated, setOutdated] = useState(false);
+  const wanted = useRef(null);
+  const [asked, setAsked] = useState(null);
+  const gridasked = useRef({});
+  const [grid, setGrid] = useState({});
+  const rows = useMemo(() => withAsked(answered, grid), [answered, grid]);
+  const [widths, setWidthsState] = useState({});
+  const widthsnow = useRef({});
   const [counted, setCounted] = useState({});
   const [selected, setSelected] = useState(() => /* @__PURE__ */ new Set());
   const [posting, setPosting] = useState(false);
   const ids = useRef(/* @__PURE__ */ new Map());
   const rowsseq = useRef(0);
   const bandseq = useRef(0);
+  const countsowed = useRef(false);
   const rowshold = useRef(null);
   const bandhold = useRef(null);
   const searchtimer = useRef(null);
@@ -120,7 +173,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
   const widthsread = useRef(false);
   const widthtimer = useRef(null);
   const widthhold = useRef(null);
-  const pendingwidths = useRef(null);
+  const widthspending = useRef(false);
   const flushref = useRef(() => void 0);
   const posttimer = useRef(null);
   const idOf = useCallback((userid, competencyid) => {
@@ -132,17 +185,26 @@ const HubView = /* @__PURE__ */ __name((props) => {
     }
     return id;
   }, []);
-  const loadRows = useCallback((asked, facets) => {
+  const setWidths = useCallback((next) => {
+    widthsnow.current = next;
+    setWidthsState(next);
+  }, []);
+  const loadRows = useCallback((what, facets) => {
     const seq = ++rowsseq.current;
+    countsowed.current = countsowed.current || facets;
     if (!rowshold.current) {
       rowshold.current = hold("local_evidencehub/hub:rows");
     }
     setRowsloading(true);
-    getRows(target, asked, facets).then((answer) => {
+    if (Object.keys(failed.current).length === 0) {
+      setRowserror(false);
+    }
+    getRows(target, what, countsowed.current).then((answer) => {
       if (seq !== rowsseq.current) {
         return;
       }
       if (answer.counted) {
+        countsowed.current = false;
         setCounted(Object.fromEntries(answer.filters.map((filter) => [filter.name, filter])));
       }
       if (!widthsread.current) {
@@ -153,29 +215,41 @@ const HubView = /* @__PURE__ */ __name((props) => {
         query.current = { ...query.current, page: answer.page };
         setCurrent(query.current);
       }
-      setRows(answer);
+      if (!failed.current[FILTERS]) {
+        wanted.current = null;
+        setAsked(null);
+      }
+      if (!failed.current[PREFERENCE]) {
+        gridasked.current = {};
+        setGrid({});
+      }
+      setAnswered(answer);
+      setOutdated(false);
       setSelected((before) => {
         const open = new Set(answer.rows.filter((row) => row.selectable).map((row) => idOf(row.userid, row.competencyid)));
         const kept = Array.from(before).filter((id) => answer.candecide && open.has(id));
         return kept.length === before.size ? before : new Set(kept);
       });
-      setRowserror(false);
+      setRowserror(Object.keys(failed.current).length > 0);
+      setUnread(Object.keys(failed.current).length > 0);
       setRowsloading(false);
       return;
     }).catch(() => {
       if (seq === rowsseq.current) {
         setRowserror(true);
+        setUnread(true);
         setRowsloading(false);
       }
     });
-  }, [target, idOf]);
-  const loadBand = useCallback((asked) => {
+  }, [target, idOf, setWidths]);
+  const loadBand = useCallback((what) => {
     const seq = ++bandseq.current;
     if (!bandhold.current) {
       bandhold.current = hold("local_evidencehub/hub:band");
     }
     setBandloading(true);
-    getSummary(target, asked.scope, asked.search).then((answer) => {
+    setBanderror(false);
+    getSummary(target, what.scope, what.search).then((answer) => {
       if (seq === bandseq.current) {
         setSummary(answer);
         setBanderror(false);
@@ -189,21 +263,45 @@ const HubView = /* @__PURE__ */ __name((props) => {
       }
     });
   }, [target]);
+  const owe = useCallback((what) => {
+    owed.current = {
+      rows: owed.current.rows || what.rows,
+      facets: owed.current.facets || what.facets,
+      band: owed.current.band || what.band
+    };
+  }, []);
+  const resend = useCallback((what) => {
+    const again = Object.values(failed.current);
+    if (again.length === 0) {
+      return false;
+    }
+    owe(what);
+    again.forEach((write) => write());
+    return true;
+  }, [owe]);
   const run = useCallback((change, readband) => {
     query.current = { ...query.current, ...change };
     setCurrent(query.current);
     setSelected(/* @__PURE__ */ new Set());
+    const what = { rows: true, facets: readband, band: readband };
+    if (writes.current > 0) {
+      owe(what);
+      return;
+    }
+    if (resend(what)) {
+      return;
+    }
     loadRows(query.current, readband);
     if (readband) {
       loadBand(query.current);
     }
-  }, [loadRows, loadBand]);
+  }, [loadRows, loadBand, owe, resend]);
   useEffect(() => {
     if (!rowsloading && rowshold.current) {
       rowshold.current();
       rowshold.current = null;
     }
-  }, [rowsloading, rows, rowserror]);
+  }, [rowsloading, answered, rowserror]);
   useEffect(() => {
     if (!bandloading && bandhold.current) {
       bandhold.current();
@@ -228,12 +326,15 @@ const HubView = /* @__PURE__ */ __name((props) => {
     setViewState(chosen2);
     rememberView(VIEW_KEY, chosen2);
   }, "setView");
-  const onSearch = /* @__PURE__ */ __name((text) => {
+  const typed = /* @__PURE__ */ __name((text) => {
     setSearchtext(text);
     if (searchtimer.current !== null) {
       window.clearTimeout(searchtimer.current);
       searchtimer.current = null;
     }
+  }, "typed");
+  const onSearch = /* @__PURE__ */ __name((text) => {
+    typed(text);
     const trimmed = text.trim();
     const applied = trimmed.length >= props.searchmin ? trimmed : "";
     if (applied === query.current.search) {
@@ -257,91 +358,148 @@ const HubView = /* @__PURE__ */ __name((props) => {
       searchhold.current = null;
     }, SEARCH_DELAY);
   }, "onSearch");
-  const writeFilters = /* @__PURE__ */ __name((write) => {
-    setSelected(/* @__PURE__ */ new Set());
-    const release = hold("local_evidencehub/hub:filters");
+  const inTurn = /* @__PURE__ */ __name((write) => {
+    const turn = queued.current === 0 ? write() : queue.current.then(write);
+    queued.current += 1;
+    queue.current = turn.catch(() => void 0).then(() => {
+      queued.current -= 1;
+      return;
+    });
+    return turn;
+  }, "inTurn");
+  const noteFailed = /* @__PURE__ */ __name(() => {
+    setUnsaved(Object.keys(failed.current).length > 0);
+    setMisfit(failed.current[FILTERS] !== void 0 || failed.current[PREFERENCE] !== void 0 && gridasked.current.suspended !== void 0);
+  }, "noteFailed");
+  const writeThenRead = /* @__PURE__ */ __name((key, write, another) => {
+    const again = /* @__PURE__ */ __name(() => writeThenRead(key, write, another), "again");
+    const release = hold(key);
     writes.current += 1;
     setWriting(true);
-    write().then(() => {
-      run({ page: 0 }, true);
+    newest.current[key] = again;
+    delete failed.current[key];
+    if (Object.keys(failed.current).length === 0) {
+      setRowserror(false);
+    }
+    noteFailed();
+    if (rowshold.current !== null) {
+      owe({ ...NOTHING, rows: true });
+    }
+    rowsseq.current += 1;
+    if (another) {
+      setBandwriting(true);
+      setSelected(/* @__PURE__ */ new Set());
+      owe({ ...NOTHING, band: bandhold.current !== null });
+      bandseq.current += 1;
+    }
+    inTurn(write).then(() => {
+      if (another) {
+        query.current = { ...query.current, page: 0 };
+        setSelected(/* @__PURE__ */ new Set());
+        setOutdated(true);
+      }
+      owe(another ? EVERYTHING : { ...NOTHING, rows: true });
       return;
     }).catch(() => {
-      setRowserror(true);
+      if (newest.current[key] === again) {
+        failed.current[key] = again;
+        if (another) {
+          setSelected(/* @__PURE__ */ new Set());
+        }
+      }
     }).finally(() => {
       writes.current -= 1;
-      setWriting(writes.current > 0);
+      if (writes.current === 0) {
+        setWriting(false);
+        setBandwriting(false);
+        if (Object.keys(failed.current).length > 0) {
+          setRowserror(true);
+          setUnread(true);
+        }
+        noteFailed();
+        const what = owed.current;
+        owed.current = NOTHING;
+        setCurrent(query.current);
+        if (what.rows) {
+          loadRows(query.current, what.facets);
+        }
+        if (what.band) {
+          loadBand(query.current);
+        }
+      }
       release();
     });
+  }, "writeThenRead");
+  const retry = /* @__PURE__ */ __name((what) => {
+    if (resend(what)) {
+      return;
+    }
+    if (writes.current > 0) {
+      owe(what);
+      return;
+    }
+    if (what.rows) {
+      loadRows(query.current, what.facets);
+    }
+    if (what.band) {
+      loadBand(query.current);
+    }
+  }, "retry");
+  const writeFilters = /* @__PURE__ */ __name((next, write) => {
+    wanted.current = next;
+    setAsked(next);
+    writeThenRead(FILTERS, write, true);
   }, "writeFilters");
-  const filters = (rows?.filters ?? []).map((filter) => counted[filter.name] ? { ...filter, options: counted[filter.name].options } : filter);
+  const storeFilters = /* @__PURE__ */ __name((next) => writeFilters(next, () => setFilters(reportid, allValues(next))), "storeFilters");
+  const filters = drawnFilters(asked, rows, counted);
   const setChoice = /* @__PURE__ */ __name((name, value) => {
     const filter = filters.find((entry) => entry.name === name);
     if (filter) {
-      writeFilters(() => setFilters(reportid, withChoice(filters, filter, value)));
+      storeFilters(withChoice(wanted.current ?? filters, filter, value));
     }
   }, "setChoice");
   const { allcolumns, usedefault, suspended, candecide } = settingsOf(rows);
   const chosenkeys = allcolumns.filter((column) => !column.fixed && column.active).map((column) => column.key);
-  const writePreference = /* @__PURE__ */ __name((grid, reread) => {
-    const release = hold("local_evidencehub/hub:preference");
-    setPreference(target, grid, null).then(() => {
-      if (reread) {
-        loadRows(query.current, false);
-      }
-      return;
-    }).catch(() => {
-      if (reread) {
-        setRowserror(true);
-      }
-    }).finally(release);
-  }, "writePreference");
-  const onAccounts = /* @__PURE__ */ __name((on) => {
-    if (rows) {
-      setRows({ ...rows, preference: { ...rows.preference, suspended: on } });
-    }
-    setSelected(/* @__PURE__ */ new Set());
-    const release = hold("local_evidencehub/hub:accounts");
-    setPreference(target, gridOf(usedefault, chosenkeys, widths), on).then(() => {
-      run({ page: 0 }, true);
-      return;
-    }).catch(() => {
-      setRowserror(true);
-    }).finally(release);
-  }, "onAccounts");
+  const sendPreference = /* @__PURE__ */ __name(() => {
+    const { columns, suspended: accounts } = gridasked.current;
+    const { usedefault: standard, keys } = columns ?? { usedefault, keys: chosenkeys };
+    return setPreference(target, gridOf(standard, keys, widthsnow.current), accounts ?? null);
+  }, "sendPreference");
+  const ask = /* @__PURE__ */ __name((part) => {
+    gridasked.current = { ...gridasked.current, ...part };
+    setGrid(gridasked.current);
+    writeThenRead(PREFERENCE, sendPreference, gridasked.current.suspended !== void 0);
+  }, "ask");
+  const storeWidths = /* @__PURE__ */ __name(() => {
+    const release = hold("local_evidencehub/hub:widths");
+    inTurn(sendPreference).catch(() => void 0).finally(release);
+  }, "storeWidths");
   const onColumn = /* @__PURE__ */ __name((key, on) => {
-    const next = on ? [...chosenkeys, key] : chosenkeys.filter((chosen2) => chosen2 !== key);
-    if (rows) {
-      setRows({
-        ...rows,
-        columns: rows.columns.map((column) => column.key === key ? { ...column, active: on } : column),
-        preference: { ...rows.preference, usedefault: false, columns: next }
-      });
-    }
-    writePreference({ usedefault: false, columns: next, widths: widthList(widths) }, true);
+    const before = gridasked.current.columns?.keys ?? chosenkeys;
+    ask({ columns: { usedefault: false, keys: on ? [...before, key] : before.filter((chosen2) => chosen2 !== key) } });
   }, "onColumn");
   const flushWidths = /* @__PURE__ */ __name(() => {
     if (widthtimer.current !== null) {
       window.clearTimeout(widthtimer.current);
       widthtimer.current = null;
     }
-    const next = pendingwidths.current;
-    pendingwidths.current = null;
-    if (next !== null) {
-      writePreference(gridOf(usedefault, chosenkeys, next), false);
+    if (widthspending.current) {
+      widthspending.current = false;
+      storeWidths();
     }
     widthhold.current?.();
     widthhold.current = null;
   }, "flushWidths");
   flushref.current = flushWidths;
   const onWidth = /* @__PURE__ */ __name((key, width, defer = false) => {
-    const next = { ...widths };
+    const next = { ...widthsnow.current };
     if (width === null) {
       delete next[key];
     } else {
       next[key] = width;
     }
     setWidths(next);
-    pendingwidths.current = next;
+    widthspending.current = true;
     if (!defer) {
       flushWidths();
       return;
@@ -354,21 +512,9 @@ const HubView = /* @__PURE__ */ __name((props) => {
     }
     widthtimer.current = window.setTimeout(() => flushref.current(), WIDTH_DELAY);
   }, "onWidth");
-  const onPreset = /* @__PURE__ */ __name((preset) => {
-    const named = new Set(preset.columns);
-    if (rows) {
-      setRows({
-        ...rows,
-        columns: rows.columns.map((column) => column.fixed ? column : { ...column, active: named.has(column.key) }),
-        presets: rows.presets.map((entry) => ({ ...entry, active: entry.name === preset.name })),
-        preference: { ...rows.preference, usedefault: false, columns: preset.columns }
-      });
-    }
-    writePreference({ usedefault: false, columns: preset.columns, widths: widthList(widths) }, true);
-  }, "onPreset");
+  const onPreset = /* @__PURE__ */ __name((preset) => ask({ columns: { usedefault: false, keys: preset.columns } }), "onPreset");
   const onSort = /* @__PURE__ */ __name((key) => {
-    const sorted = rows?.sort ?? "";
-    const direction = sorted === key && rows?.direction === "asc" ? "desc" : "asc";
+    const direction = query.current.sort === key && query.current.direction === "asc" ? "desc" : "asc";
     run({ sort: key, direction, page: 0 }, false);
   }, "onSort");
   const onInspect = /* @__PURE__ */ __name((button) => {
@@ -380,8 +526,9 @@ const HubView = /* @__PURE__ */ __name((props) => {
     [rows, idOf]
   );
   const decides = candecide && props.exportform !== null;
-  const locked = new Set(list.filter((row) => !row.selectable).map((row) => row.id));
-  const chosen = list.filter((row) => selected.has(row.id));
+  const others = misfit || outdated && rowserror;
+  const locked = new Set(list.filter((row) => others || !row.selectable).map((row) => row.id));
+  const chosen = list.filter((row) => !bandwriting && !outdated && selected.has(row.id) && !locked.has(row.id));
   const onSelect = /* @__PURE__ */ __name((id, on) => setSelected((before) => {
     const next = new Set(before);
     if (on && !locked.has(id)) {
@@ -440,7 +587,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 686,
+        lineNumber: 971,
         columnNumber: 13
       }
     ) : /* @__PURE__ */ jsxDEV(
@@ -451,8 +598,8 @@ const HubView = /* @__PURE__ */ __name((props) => {
         identity,
         rows: list,
         widths,
-        sort: rows.sort,
-        direction: rows.direction,
+        sort: current.sort,
+        direction: current.direction,
         selection,
         onInspect,
         onSort,
@@ -463,7 +610,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 696,
+        lineNumber: 981,
         columnNumber: 13
       }
     );
@@ -484,19 +631,19 @@ const HubView = /* @__PURE__ */ __name((props) => {
       {
         labels,
         summary,
-        loading: bandloading || writing,
+        loading: bandloading || bandwriting,
         error: banderror,
         canfilter: rows !== null,
         chosenstatus: facts.chosenstatus,
         onStatus: (status) => setChoice(STATUS_FILTER, String(status)),
         onCompetency: (competencyid) => setChoice(COMPETENCY_FILTER, String(competencyid)),
-        onRetry: () => loadBand(query.current)
+        onRetry: () => retry({ ...NOTHING, band: true })
       },
       void 0,
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 726,
+        lineNumber: 1011,
         columnNumber: 13
       }
     ),
@@ -523,36 +670,43 @@ const HubView = /* @__PURE__ */ __name((props) => {
         downloadurl: props.downloadurl,
         formats: props.formats,
         appliedsearch: current.search,
-        sort: facts.sort,
-        direction: facts.direction,
+        sort: current.sort,
+        direction: current.direction,
         downloadable: facts.downloadable,
+        downloadheld: bandwriting || misfit,
         onScope: (scope) => run({ scope, page: 0 }, true),
         onSearch,
-        onFilter: (filter, value) => writeFilters(() => setFilters(reportid, withChoice(filters, filter, value))),
-        onRemoveFilter: (filter) => writeFilters(() => setFilters(reportid, without(filters, filter))),
-        onClearFilters: () => writeFilters(() => resetFilters(reportid)),
+        onFilter: (filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value)),
+        onRemoveFilter: (filter) => storeFilters(without(wanted.current ?? filters, filter)),
+        onClearFilters: () => writeFilters(without(filters), () => resetFilters(reportid)),
         onClearAll: () => {
-          setSearchtext("");
+          typed("");
+          searchhold.current?.();
+          searchhold.current = null;
+          const searched = query.current.search !== "";
           query.current = { ...query.current, search: "" };
-          if (filters.some((filter) => filter.applied)) {
-            writeFilters(() => resetFilters(reportid));
+          if (wanted.current !== null || filters.some((filter) => filter.applied)) {
+            writeFilters(without(filters), () => resetFilters(reportid));
+            if (searched) {
+              owe(EVERYTHING);
+            }
           } else {
             run({ page: 0 }, true);
           }
         },
-        onAccounts,
+        onAccounts: (on) => ask({ suspended: on }),
         onColumn,
         onPreset,
         onDefaultColumns: () => {
           setWidths({});
-          if (rows) {
-            setRows({ ...rows, preference: { ...rows.preference, usedefault: true, columns: [], widths: [] } });
-          }
-          writePreference({ usedefault: true, columns: [], widths: [] }, true);
+          ask({ columns: {
+            usedefault: true,
+            keys: allcolumns.filter((column) => !column.fixed && column.default).map((column) => column.key)
+          } });
         },
         onResetWidths: () => {
           setWidths({});
-          writePreference(gridOf(usedefault, chosenkeys, {}), false);
+          storeWidths();
         },
         onView: setView
       },
@@ -560,7 +714,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 737,
+        lineNumber: 1022,
         columnNumber: 13
       }
     ),
@@ -569,26 +723,25 @@ const HubView = /* @__PURE__ */ __name((props) => {
       {
         labels,
         loading: rowsloading || writing,
-        loaded: rows !== null,
+        ...regionFacts(labels, rows, unread, unsaved),
         error: rowserror,
-        total: rows?.total ?? 0,
         filtered,
         cards,
         narrow,
         skeleton: { columns: skeleton, lead: "worker", widths, sizing: SIZING },
         dock: rows !== null && decides && chosen.length > 0 ? /* @__PURE__ */ jsxDEV(Dock, { labels, count: chosen.length, workers, posting, onExport }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-          lineNumber: 803,
+          lineNumber: 1095,
           columnNumber: 21
         }) : null,
-        onRetry: () => loadRows(query.current, true),
+        onRetry: () => retry({ rows: true, facets: true, band: false }),
         children: body
       },
       void 0,
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 792,
+        lineNumber: 1085,
         columnNumber: 13
       }
     ),
@@ -609,13 +762,13 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 810,
+        lineNumber: 1102,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-    lineNumber: 725,
+    lineNumber: 1010,
     columnNumber: 9
   });
 }, "HubView");

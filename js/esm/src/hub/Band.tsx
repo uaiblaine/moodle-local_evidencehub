@@ -31,6 +31,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {useRef} from 'react';
 import type {ReactElement} from 'react';
 import {fill, num} from '../datareport/str';
 import type {SummaryAnswer} from './types';
@@ -124,11 +125,21 @@ const BandSkeleton = (): ReactElement => (
  * @returns {object} The band's region.
  */
 export const Band = (props: BandProps): ReactElement => {
-    const {labels, summary, loading, error, canfilter, chosenstatus, onStatus, onCompetency, onRetry} = props;
+    const {labels, summary, loading, error, canfilter, chosenstatus, onStatus, onCompetency} = props;
+    const region = useRef<HTMLElement | null>(null);
+    /**
+     * Read again, the focus left on the region: the error goes as the read starts, its button with it.
+     *
+     * @returns {void}
+     */
+    const onRetry = (): void => {
+        region.current?.focus();
+        props.onRetry();
+    };
     let body: ReactElement;
     if (summary === null && error) {
         body = (
-            <p className="local-evidencehub-rview-error">
+            <p className="local-evidencehub-rview-error" role="alert">
                 {labels.loaderror}{' '}
                 <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{labels.retry}</button>
             </p>
@@ -148,7 +159,7 @@ export const Band = (props: BandProps): ReactElement => {
         body = (
             <div className="local-evidencehub-rview-dim">
                 {error ? (
-                    <p className="local-evidencehub-rview-error">
+                    <p className="local-evidencehub-rview-error" role="alert">
                         {labels.loaderror}{' '}
                         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{labels.retry}</button>
                     </p>
@@ -213,10 +224,12 @@ export const Band = (props: BandProps): ReactElement => {
 
     return (
         <section
+            ref={region}
             className="local-evidencehub-rview-region local-evidencehub-rview-bandregion"
             aria-label={labels.bandlabel}
             aria-busy={loading}
             data-region="local-evidencehub-band"
+            tabIndex={-1}
         >
             {loading && summary !== null ? <div className="local-evidencehub-rview-progress" /> : null}
             {body}

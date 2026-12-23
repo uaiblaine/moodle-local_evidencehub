@@ -16,6 +16,7 @@
 
 namespace local_evidencehub\task;
 
+use local_evidencehub\event\dossier_export_failed;
 use local_evidencehub\event\dossier_exported;
 use local_evidencehub\local\dossier;
 use local_evidencehub\local\dossier_builder;
@@ -145,6 +146,7 @@ final class build_dossier_export_test extends \advanced_testcase {
         $this->assertCount(1, $exported);
         $this->assertSame((int) $requester->id, (int) $exported[0]->userid);
         $this->assertSame(2, $exported[0]->other['subjectcount']);
+        $this->assertSame([], array_filter($events->get_events(), fn($e) => $e instanceof dossier_export_failed));
     }
 
     /**
@@ -185,9 +187,18 @@ final class build_dossier_export_test extends \advanced_testcase {
         $this->setUser($requester);
         $messages = $this->redirectMessages();
 
+        $events = $this->redirectEvents();
+
         $export = $this->queue_and_run([(int) $this->workers['a']->id], (int) $other->id);
 
         $this->assertSame(export::STATUS_FAILED, (int) $export->status);
+        // The site's log says why, by a code; it names the requester, not whoever the task ran as.
+        $failed = array_values(array_filter($events->get_events(), fn($e) => $e instanceof dossier_export_failed));
+        $this->assertCount(1, $failed);
+        $this->assertSame((int) $export->id, (int) $failed[0]->objectid);
+        $this->assertSame((int) $requester->id, (int) $failed[0]->userid);
+        $this->assertSame('errordossiertaskuser', $failed[0]->other['reason']);
+        $this->assertStringContainsString('errordossiertaskuser', $failed[0]->get_description());
         $this->assertSame(0, $DB->count_records(dossier::TABLE, ['exportid' => $export->id]));
         $this->assertSame([], $this->stored($export));
         $sent = $messages->get_messages();
@@ -226,6 +237,85 @@ final class build_dossier_export_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records(dossier::TABLE));
         $this->assertSame([], $this->stored($export));
         $this->assertSame(get_string('dossierfailedsubject', 'local_evidencehub'), $messages->get_messages()[0]->subject);
+    }
+
+    /**
+     * What the task log says of a failure tells an administrator what broke and where; the event and the
+     * requester's message carry neither the message nor the place.
+     *
+     * @return void
+     */
+    public function test_a_failure_says_where_in_the_task_log_alone(): void {
+        global $DB;
+        $requester = $this->requester(array_values($this->workers));
+        $this->setUser($requester);
+        $messages = $this->redirectMessages();
+        $events = $this->redirectEvents();
+        $export = dossier_export::queue(\context_system::instance(), $this->templateid, [(int) $this->workers['a']->id]);
+        $task = new class extends build_dossier_export {
+            /**
+             * Fail as a library under the PDF might.
+             *
+             * @param \stdClass $export The export row.
+             * @param \stdClass $data The custom data.
+             * @return array Never.
+             * @throws \TypeError Always.
+             */
+            #[\Override]
+            protected function build(\stdClass $export, \stdClass $data): array {
+                throw new \TypeError('a secret detail');
+            }
+        };
+        $task->set_custom_data(['exportid' => (int) $export->id]);
+
+        ob_start();
+        $task->execute();
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('TypeError: a secret detail', $output);
+        $this->assertStringContainsString(basename(__FILE__) . ':', $output);
+        $failed = array_values(array_filter($events->get_events(), fn($e) => $e instanceof dossier_export_failed));
+        $this->assertCount(1, $failed);
+        $this->assertSame('TypeError', $failed[0]->other['reason']);
+        $sent = $messages->get_messages();
+        $this->assertCount(1, $sent);
+        foreach ([$failed[0]->get_description(), $sent[0]->fullmessage, $sent[0]->fullmessagehtml] as $public) {
+            $this->assertStringNotContainsString('secret', $public);
+            $this->assertStringNotContainsString('.php', $public);
+        }
+        $this->assertSame(
+            export::STATUS_FAILED,
+            (int) $DB->get_field(dossier_export::TABLE, 'status', ['id' => $export->id], MUST_EXIST)
+        );
+    }
+
+    /**
+     * An export streamed in the request that fails half-way is logged as the background one is.
+     *
+     * @return void
+     */
+    public function test_a_failing_stream_is_logged(): void {
+        $requester = $this->requester(array_values($this->workers));
+        $this->setUser($requester);
+        $context = \context_system::instance();
+        $plan = (new dossier_builder($context, $this->templateid))->prepare([(int) $this->workers['a']->id]);
+        // A row of the wrong kind: the PDF's table refuses it, before a byte is sent.
+        $worker = $plan->workers[0];
+        $worker->rows = [new class {
+            /** @var bool No sensitive evidence. */
+            public bool $sensitive = false;
+        }];
+        $worker->files = [];
+        $events = $this->redirectEvents();
+        try {
+            dossier_export::stream($context, $this->templateid, $plan);
+            $this->fail('The stream should have failed.');
+        } catch (\TypeError $e) {
+            $failed = array_values(array_filter($events->get_events(), fn($e) => $e instanceof dossier_export_failed));
+        }
+        $this->assertCount(1, $failed);
+        $this->assertSame('TypeError', $failed[0]->other['reason']);
+        $this->assertSame((int) $requester->id, (int) $failed[0]->userid);
     }
 
     /**

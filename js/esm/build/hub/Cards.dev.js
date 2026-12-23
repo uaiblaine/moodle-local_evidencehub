@@ -14,7 +14,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { Cards as DataCards } from "../datareport/Cards";
-import { Lines } from "../datareport/cells";
+import { Html, Lines } from "../datareport/cells";
 import { IdentityLines, InspectButton, StatusLabel, cellHtml } from "./cells";
 const FIXED = ["worker", "competency", "status", "expiry", "type"];
 const KeyedLine = /* @__PURE__ */ __name(({ row, column }) => /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-card-line", children: [
@@ -23,7 +23,7 @@ const KeyedLine = /* @__PURE__ */ __name(({ row, column }) => /* @__PURE__ */ js
     lineNumber: 58,
     columnNumber: 9
   }),
-  /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-inline", dangerouslySetInnerHTML: { __html: cellHtml(row, column.key) } }, void 0, false, {
+  /* @__PURE__ */ jsxDEV(Html, { name: "local-evidencehub-rview-inline", html: cellHtml(row, column.key) }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
     lineNumber: 59,
     columnNumber: 9
@@ -41,23 +41,14 @@ const content = /* @__PURE__ */ __name((labels, columns, identity, row, onInspec
   return {
     head: /* @__PURE__ */ jsxDEV(Fragment, { children: [
       /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-card-who", children: [
-        /* @__PURE__ */ jsxDEV(
-          "span",
-          {
-            className: "local-evidencehub-rview-card-name",
-            dangerouslySetInnerHTML: { __html: cellHtml(row, "worker") }
-          },
-          void 0,
-          false,
-          {
-            fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-            lineNumber: 90,
-            columnNumber: 21
-          }
-        ),
+        /* @__PURE__ */ jsxDEV(Html, { name: "local-evidencehub-rview-card-name", html: cellHtml(row, "worker") }, void 0, false, {
+          fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
+          lineNumber: 90,
+          columnNumber: 21
+        }),
         /* @__PURE__ */ jsxDEV(IdentityLines, { row, identity }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-          lineNumber: 94,
+          lineNumber: 91,
           columnNumber: 21
         })
       ] }, void 0, true, {
@@ -67,7 +58,7 @@ const content = /* @__PURE__ */ __name((labels, columns, identity, row, onInspec
       }),
       /* @__PURE__ */ jsxDEV(InspectButton, { row, label: labels.inspect, onInspect }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-        lineNumber: 96,
+        lineNumber: 93,
         columnNumber: 17
       })
     ] }, void 0, true, {
@@ -77,43 +68,34 @@ const content = /* @__PURE__ */ __name((labels, columns, identity, row, onInspec
     }),
     lines: /* @__PURE__ */ jsxDEV(Fragment, { children: [
       /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-card-line", children: [
-        /* @__PURE__ */ jsxDEV(
-          "span",
-          {
-            className: "local-evidencehub-rview-inline",
-            dangerouslySetInnerHTML: { __html: cellHtml(row, "competency") }
-          },
-          void 0,
-          false,
-          {
-            fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-            lineNumber: 102,
-            columnNumber: 21
-          }
-        ),
+        /* @__PURE__ */ jsxDEV(Html, { name: "local-evidencehub-rview-inline", html: cellHtml(row, "competency") }, void 0, false, {
+          fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
+          lineNumber: 99,
+          columnNumber: 21
+        }),
         shown("status") ? /* @__PURE__ */ jsxDEV(StatusLabel, { row }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-          lineNumber: 106,
+          lineNumber: 100,
           columnNumber: 40
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-        lineNumber: 101,
+        lineNumber: 98,
         columnNumber: 17
       }),
       expiry ? /* @__PURE__ */ jsxDEV(KeyedLine, { row, column: expiry }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-        lineNumber: 108,
+        lineNumber: 102,
         columnNumber: 27
       }) : null,
       type ? /* @__PURE__ */ jsxDEV(KeyedLine, { row, column: type }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-        lineNumber: 109,
+        lineNumber: 103,
         columnNumber: 25
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-      lineNumber: 100,
+      lineNumber: 97,
       columnNumber: 13
     }),
     fields: extra.map((column) => ({
@@ -121,7 +103,7 @@ const content = /* @__PURE__ */ __name((labels, columns, identity, row, onInspec
       title: column.title,
       content: /* @__PURE__ */ jsxDEV(Lines, { parts: [cellHtml(row, column.key)] }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-        lineNumber: 115,
+        lineNumber: 109,
         columnNumber: 22
       })
     }))
@@ -140,7 +122,7 @@ const Cards = /* @__PURE__ */ __name(({ labels, columns, identity, rows, single,
   false,
   {
     fileName: "public/local/evidencehub/js/esm/src/hub/Cards.tsx",
-    lineNumber: 127,
+    lineNumber: 121,
     columnNumber: 5
   }
 ), "Cards");

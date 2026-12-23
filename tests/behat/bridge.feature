@@ -31,11 +31,12 @@ Feature: The validity pills in the plan overview
 
   Scenario: The worker sees the validity of every competency, sensitive or not
     When I am on the "Safety plan" "local_dimensions > View plan" page logged in as "worker1"
-    Then I should see "Validity: Compliant, 2099-01-01" in the "Heights" "button"
-    And I should see "Validity: Compliant, 2099-01-01" in the "Health" "button"
+    Then I should see "Validity: Compliant, 2099-01-01" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Heights')]" "xpath_element"
+    And I should see "Validity: Compliant, 2099-01-01" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Health')]" "xpath_element"
 
   Scenario: A manager without viewsensitive sees a sensitive pair as restricted
     When I am on the "Safety plan" "local_dimensions > View plan" page logged in as "manager1"
-    Then I should see "Validity: Compliant, 2099-01-01" in the "Heights" "button"
-    And I should see "Validity: Restricted" in the "Health" "button"
-    And I should not see "Validity: Compliant, 2099-01-01" in the "Health" "button"
+    Then I should see "Validity: Compliant, 2099-01-01" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Heights')]" "xpath_element"
+    And I should see "Validity: Restricted" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Health')]" "xpath_element"
+    And I should not see "Validity: Compliant, 2099-01-01" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Health')]" "xpath_element"
+    And I should not see "2099-01-01" in the "//button[contains(@class, 'local-dimensions-accordion-toggle')][contains(., 'Health')]" "xpath_element"
