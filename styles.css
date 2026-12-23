@@ -687,6 +687,12 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     color: var(--local-evidencehub-brand-ink);
 }
 
+.local-evidencehub-rview .local-evidencehub-rview-iconbtn[aria-disabled="true"] {
+    background: transparent;
+    color: var(--local-evidencehub-ink-faint);
+    cursor: default;
+}
+
 .local-evidencehub-rview .local-evidencehub-rview-chevron {
     height: 0.75rem;
     width: 0.75rem;

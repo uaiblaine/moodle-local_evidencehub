@@ -156,9 +156,11 @@ final class hub_view_source_test extends \basic_testcase {
      */
     public function test_rows_of_other_filters_are_not_taken(): void {
         $view = $this->source('hub/HubView.tsx');
-        $this->assertStringContainsString('listFacts(rows, filters, bandwriting || misfit)', $view);
-        $this->assertStringContainsString('downloadable: rows !== null && rows.total > 0 && !unstored,', $view);
-        $this->assertStringContainsString('list.filter((row) => misfit || !row.selectable)', $view);
+        $this->assertStringContainsString('downloadheld={bandwriting || misfit}', $view);
+        $this->assertStringContainsString('offers && !props.downloadheld ? props.formats.map(', $this->source('hub/Bar.tsx'));
+        $this->assertStringContainsString('const others = misfit || (outdated && rowserror);', $view);
+        $this->assertStringContainsString('list.filter((row) => others || !row.selectable)', $view);
+        $this->assertStringContainsString('!bandwriting && !outdated && selected.has(row.id)', $view);
         $this->assertStringContainsString('problem: unsaved ? labels.saveerror : labels.loaderror,', $view);
     }
 }

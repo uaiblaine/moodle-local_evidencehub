@@ -203,23 +203,18 @@ const settingsOf = (rows: RowsAnswer | null): {allcolumns: Column[], usedefault:
     });
 
 /**
- * What the bar and the band read off the rows in force: the sort the server applied, whether a download is offered
- * (rows have arrived, there are some, and they are those the filters on show name), and the status the stored
- * filter holds, which the band lists even at 0.
+ * What the bar and the band read off the rows in force: whether there are some to download, and the status the
+ * stored filter holds, which the band lists even at 0.
  *
  * @param {object|null} rows The last rows answer, or null before the first.
  * @param {Array} filters The report's filters as the panel draws them.
- * @param {boolean} unstored Whether a filter or the accounts chosen are not stored, so the server reads others.
- * @returns {object} sort, direction, downloadable, chosenstatus.
+ * @returns {object} downloadable, chosenstatus.
  */
-const listFacts = (rows: RowsAnswer | null, filters: Filter[], unstored: boolean): {sort: string, direction: '' | 'asc' | 'desc',
-        downloadable: boolean, chosenstatus: string} => {
+const listFacts = (rows: RowsAnswer | null, filters: Filter[]): {downloadable: boolean, chosenstatus: string} => {
     const statusfilter = filters.find((filter) => filter.name === STATUS_FILTER && filter.applied);
 
     return {
-        sort: rows?.sort ?? '',
-        direction: rows?.direction ?? '',
-        downloadable: rows !== null && rows.total > 0 && !unstored,
+        downloadable: rows !== null && rows.total > 0,
         chosenstatus: statusfilter ? chosenValue(statusfilter) : '',
     };
 };
@@ -290,6 +285,8 @@ const HubView = (props: ViewProps): ReactElement => {
     // What failed, for the reader: a choice that was not saved, and whether it names another set of rows.
     const [unsaved, setUnsaved] = useState(false);
     const [misfit, setMisfit] = useState(false);
+    // Whether a choice that names another set of rows was stored, and the rows on screen are still those from before.
+    const [outdated, setOutdated] = useState(false);
     // The filters the reader asked for, until an answer read with them is drawn; null while the answer's own stand.
     const wanted = useRef<Filter[] | null>(null);
     const [asked, setAsked] = useState<Filter[] | null>(null);
@@ -391,6 +388,7 @@ const HubView = (props: ViewProps): ReactElement => {
                 setGrid({});
             }
             setAnswered(answer);
+            setOutdated(false);
             // Only rows of this answer that may be selected stay selected: none out of sight.
             setSelected((before) => {
                 const open = new Set(answer.rows.filter((row) => row.selectable)
@@ -657,6 +655,7 @@ const HubView = (props: ViewProps): ReactElement => {
             if (another) {
                 query.current = {...query.current, page: 0};
                 setSelected(new Set<number>());
+                setOutdated(true);
             }
             owe(another ? EVERYTHING : {...NOTHING, rows: true});
             return;
@@ -889,9 +888,11 @@ const HubView = (props: ViewProps): ReactElement => {
         [rows, idOf],
     );
     const decides = candecide && props.exportform !== null;
-    // Rows the filters on show do not name are not selected: the page's box would take them unseen.
-    const locked = new Set(list.filter((row) => misfit || !row.selectable).map((row) => row.id));
-    const chosen = list.filter((row) => !bandwriting && selected.has(row.id) && !locked.has(row.id));
+    // Rows the filters on show do not name are not selected: the page's box would take them unseen. A tick made
+    // while the right ones are on their way counts only once they are drawn, and only on a row still among them.
+    const others = misfit || (outdated && rowserror);
+    const locked = new Set(list.filter((row) => others || !row.selectable).map((row) => row.id));
+    const chosen = list.filter((row) => !bandwriting && !outdated && selected.has(row.id) && !locked.has(row.id));
     /**
      * Select or release one row; a row that may not be selected is never added.
      *
@@ -1003,7 +1004,7 @@ const HubView = (props: ViewProps): ReactElement => {
     }));
     const workers = new Set(chosen.map((row) => row.userid)).size;
     // Nothing acts on the rows before the first ones have arrived: no Download (listFacts()), no dock (below).
-    const facts = listFacts(rows, filters, bandwriting || misfit);
+    const facts = listFacts(rows, filters);
 
     return (
         <div className="local-evidencehub-rview-root" ref={root} data-region="local-evidencehub-hubview">
@@ -1039,9 +1040,10 @@ const HubView = (props: ViewProps): ReactElement => {
                 downloadurl={props.downloadurl}
                 formats={props.formats}
                 appliedsearch={current.search}
-                sort={facts.sort}
-                direction={facts.direction}
+                sort={current.sort}
+                direction={current.direction}
                 downloadable={facts.downloadable}
+                downloadheld={bandwriting || misfit}
                 onScope={(scope: Scope) => run({scope, page: 0}, true)}
                 onSearch={onSearch}
                 onFilter={(filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value))}

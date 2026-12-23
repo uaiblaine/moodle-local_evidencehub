@@ -22,7 +22,7 @@ use core\event\base;
  * A dossier export failed: nothing was prepared, or its stream stopped half-way.
  *
  * The reason is a code: core's error code, or the class of an error that has none. The message and the place are in
- * the ad hoc task's log alone, which only an administrator reads; a requester may be among this event's readers.
+ * the ad hoc task's log alone, whose readers are the site's staff; a requester may be among this event's readers.
  *
  * @property-read array $other {
  *      - int templateid: the plan template.

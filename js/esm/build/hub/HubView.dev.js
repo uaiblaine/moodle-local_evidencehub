@@ -102,12 +102,10 @@ const settingsOf = /* @__PURE__ */ __name((rows) => rows === null ? { allcolumns
   suspended: rows.preference.suspended,
   candecide: rows.candecide
 }, "settingsOf");
-const listFacts = /* @__PURE__ */ __name((rows, filters, unstored) => {
+const listFacts = /* @__PURE__ */ __name((rows, filters) => {
   const statusfilter = filters.find((filter) => filter.name === STATUS_FILTER && filter.applied);
   return {
-    sort: rows?.sort ?? "",
-    direction: rows?.direction ?? "",
-    downloadable: rows !== null && rows.total > 0 && !unstored,
+    downloadable: rows !== null && rows.total > 0,
     chosenstatus: statusfilter ? chosenValue(statusfilter) : ""
   };
 }, "listFacts");
@@ -153,6 +151,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
   const failed = useRef({});
   const [unsaved, setUnsaved] = useState(false);
   const [misfit, setMisfit] = useState(false);
+  const [outdated, setOutdated] = useState(false);
   const wanted = useRef(null);
   const [asked, setAsked] = useState(null);
   const gridasked = useRef({});
@@ -225,6 +224,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
         setGrid({});
       }
       setAnswered(answer);
+      setOutdated(false);
       setSelected((before) => {
         const open = new Set(answer.rows.filter((row) => row.selectable).map((row) => idOf(row.userid, row.competencyid)));
         const kept = Array.from(before).filter((id) => answer.candecide && open.has(id));
@@ -396,6 +396,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       if (another) {
         query.current = { ...query.current, page: 0 };
         setSelected(/* @__PURE__ */ new Set());
+        setOutdated(true);
       }
       owe(another ? EVERYTHING : { ...NOTHING, rows: true });
       return;
@@ -525,8 +526,9 @@ const HubView = /* @__PURE__ */ __name((props) => {
     [rows, idOf]
   );
   const decides = candecide && props.exportform !== null;
-  const locked = new Set(list.filter((row) => misfit || !row.selectable).map((row) => row.id));
-  const chosen = list.filter((row) => !bandwriting && selected.has(row.id) && !locked.has(row.id));
+  const others = misfit || outdated && rowserror;
+  const locked = new Set(list.filter((row) => others || !row.selectable).map((row) => row.id));
+  const chosen = list.filter((row) => !bandwriting && !outdated && selected.has(row.id) && !locked.has(row.id));
   const onSelect = /* @__PURE__ */ __name((id, on) => setSelected((before) => {
     const next = new Set(before);
     if (on && !locked.has(id)) {
@@ -585,7 +587,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 970,
+        lineNumber: 971,
         columnNumber: 13
       }
     ) : /* @__PURE__ */ jsxDEV(
@@ -608,7 +610,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 980,
+        lineNumber: 981,
         columnNumber: 13
       }
     );
@@ -622,7 +624,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
     fixed: key === "worker"
   }));
   const workers = new Set(chosen.map((row) => row.userid)).size;
-  const facts = listFacts(rows, filters, bandwriting || misfit);
+  const facts = listFacts(rows, filters);
   return /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-root", ref: root, "data-region": "local-evidencehub-hubview", children: [
     /* @__PURE__ */ jsxDEV(
       Band,
@@ -641,7 +643,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1010,
+        lineNumber: 1011,
         columnNumber: 13
       }
     ),
@@ -668,9 +670,10 @@ const HubView = /* @__PURE__ */ __name((props) => {
         downloadurl: props.downloadurl,
         formats: props.formats,
         appliedsearch: current.search,
-        sort: facts.sort,
-        direction: facts.direction,
+        sort: current.sort,
+        direction: current.direction,
         downloadable: facts.downloadable,
+        downloadheld: bandwriting || misfit,
         onScope: (scope) => run({ scope, page: 0 }, true),
         onSearch,
         onFilter: (filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value)),
@@ -711,7 +714,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1021,
+        lineNumber: 1022,
         columnNumber: 13
       }
     ),
@@ -728,7 +731,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
         skeleton: { columns: skeleton, lead: "worker", widths, sizing: SIZING },
         dock: rows !== null && decides && chosen.length > 0 ? /* @__PURE__ */ jsxDEV(Dock, { labels, count: chosen.length, workers, posting, onExport }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-          lineNumber: 1093,
+          lineNumber: 1095,
           columnNumber: 21
         }) : null,
         onRetry: () => retry({ rows: true, facets: true, band: false }),
@@ -738,7 +741,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1083,
+        lineNumber: 1085,
         columnNumber: 13
       }
     ),
@@ -759,13 +762,13 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1100,
+        lineNumber: 1102,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-    lineNumber: 1009,
+    lineNumber: 1010,
     columnNumber: 9
   });
 }, "HubView");

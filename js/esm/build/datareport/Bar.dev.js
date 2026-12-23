@@ -47,44 +47,44 @@ const ViewLinks = /* @__PURE__ */ __name(({ links, tableurl, label }) => {
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-menu-sep", role: "separator" }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 111,
+      lineNumber: 113,
       columnNumber: 13
     }),
     links.map((link) => /* @__PURE__ */ jsxDEV("a", { className: "local-evidencehub-rview-menu-item", role: "menuitem", tabIndex: -1, href: link.href, children: [
       /* @__PURE__ */ jsxDEV(Icon, { name: link.icon }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 114,
+        lineNumber: 116,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-label", children: link.label }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 115,
+        lineNumber: 117,
         columnNumber: 21
       })
     ] }, link.key, true, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 113,
+      lineNumber: 115,
       columnNumber: 17
     })),
     tableurl !== "" ? /* @__PURE__ */ jsxDEV("a", { className: "local-evidencehub-rview-menu-item", role: "menuitem", tabIndex: -1, href: tableurl, children: [
       /* @__PURE__ */ jsxDEV(Icon, { name: "table" }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 120,
+        lineNumber: 122,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-label", children: label }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 121,
+        lineNumber: 123,
         columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 119,
+      lineNumber: 121,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 110,
+    lineNumber: 112,
     columnNumber: 9
   });
 }, "ViewLinks");
@@ -198,20 +198,20 @@ const Bar = /* @__PURE__ */ __name((props) => {
   const countText = props.total !== null && props.narrow ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: num(props.total) }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 307,
+      lineNumber: 309,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: fullcount }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 308,
+      lineNumber: 310,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 306,
+    lineNumber: 308,
     columnNumber: 9
   }) : fullcount;
-  const iconbutton = /* @__PURE__ */ __name((which, icon, name, extra) => /* @__PURE__ */ jsxDEV(
+  const iconbutton = /* @__PURE__ */ __name((which, icon, name, extra, held = false) => /* @__PURE__ */ jsxDEV(
     "button",
     {
       type: "button",
@@ -219,16 +219,17 @@ const Bar = /* @__PURE__ */ __name((props) => {
       "aria-label": name,
       "data-local-evidencehub-tip": name,
       "aria-haspopup": which === "filters" ? "dialog" : "menu",
-      "aria-expanded": layer === which,
+      "aria-expanded": layer === which && !held,
+      "aria-disabled": held || void 0,
       "aria-controls": uid + which,
       ref: (element) => {
         triggers.current[which ?? ""] = element;
       },
-      onClick: () => toggle(which),
+      onClick: () => held ? void 0 : toggle(which),
       children: [
         /* @__PURE__ */ jsxDEV(Icon, { name: icon }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 335,
+          lineNumber: 339,
           columnNumber: 13
         }),
         extra
@@ -238,20 +239,20 @@ const Bar = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 322,
+      lineNumber: 325,
       columnNumber: 9
     }
   ), "iconbutton");
   const viewicon = { auto: "auto", table: "table", cards: "cards" }[props.view];
   const chevron = /* @__PURE__ */ jsxDEV(Icon, { name: "chevron", className: "local-evidencehub-rview-chevron" }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 341,
+    lineNumber: 345,
     columnNumber: 21
   });
   const filtersname = chips.length > 0 ? fill(labels.filterson, num(chips.length)) : labels.filters;
   const badge = chips.length > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-badge", "aria-hidden": "true", children: num(chips.length) }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 345,
+    lineNumber: 349,
     columnNumber: 11
   }) : null;
   const viewchoices = [
@@ -273,20 +274,20 @@ const Bar = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 355,
+        lineNumber: 359,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-bar-spacer" }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 361,
+      lineNumber: 365,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-bar-controls", children: [
       /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-bar-cluster", children: [
         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-bar-count", "data-region": "local-evidencehub-total", "aria-live": "polite", children: countText }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 365,
+          lineNumber: 369,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-capsule", children: [
@@ -305,7 +306,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                 children: [
                   /* @__PURE__ */ jsxDEV(SetItems, { heading: labels.presets, sets: props.sets, onSet: props.onSet }, void 0, false, {
                     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                    lineNumber: 380,
+                    lineNumber: 384,
                     columnNumber: 33
                   }),
                   columns.map((column) => column.fixed ? /* @__PURE__ */ jsxDEV(
@@ -319,21 +320,21 @@ const Bar = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV(Icon, { name: "tick" }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 392,
+                          lineNumber: 396,
                           columnNumber: 49
                         }) }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 391,
+                          lineNumber: 395,
                           columnNumber: 45
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-label", children: column.title }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 394,
+                          lineNumber: 398,
                           columnNumber: 45
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-hint", children: labels.always }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 395,
+                          lineNumber: 399,
                           columnNumber: 45
                         })
                       ]
@@ -342,7 +343,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 383,
+                      lineNumber: 387,
                       columnNumber: 41
                     }
                   ) : /* @__PURE__ */ jsxDEV(
@@ -357,16 +358,16 @@ const Bar = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV(Icon, { name: "tick" }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 408,
+                          lineNumber: 412,
                           columnNumber: 49
                         }) }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 407,
+                          lineNumber: 411,
                           columnNumber: 45
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-label", children: column.title }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 410,
+                          lineNumber: 414,
                           columnNumber: 45
                         })
                       ]
@@ -375,13 +376,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 398,
+                      lineNumber: 402,
                       columnNumber: 41
                     }
                   )),
                   /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-menu-sep", role: "separator" }, void 0, false, {
                     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                    lineNumber: 414,
+                    lineNumber: 418,
                     columnNumber: 33
                   }),
                   /* @__PURE__ */ jsxDEV(
@@ -400,12 +401,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV(Icon, { name: "columns" }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 427,
+                          lineNumber: 431,
                           columnNumber: 37
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-label", children: labels.defaultcolumns }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 428,
+                          lineNumber: 432,
                           columnNumber: 37
                         })
                       ]
@@ -414,7 +415,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 415,
+                      lineNumber: 419,
                       columnNumber: 33
                     }
                   ),
@@ -434,12 +435,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV(Icon, { name: "reset" }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 442,
+                          lineNumber: 446,
                           columnNumber: 37
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-label", children: labels.resetwidths }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 443,
+                          lineNumber: 447,
                           columnNumber: 37
                         })
                       ]
@@ -448,7 +449,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 430,
+                      lineNumber: 434,
                       columnNumber: 33
                     }
                   )
@@ -458,13 +459,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
               true,
               {
                 fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 372,
+                lineNumber: 376,
                 columnNumber: 29
               }
             )
           ] }, void 0, true, {
             fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 370,
+            lineNumber: 374,
             columnNumber: 25
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-anchor", children: [
@@ -495,22 +496,22 @@ const Bar = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV(Icon, { name: value }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 471,
+                          lineNumber: 475,
                           columnNumber: 41
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-label", children: label }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 472,
+                          lineNumber: 476,
                           columnNumber: 41
                         }),
                         hint !== "" ? /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-hint", children: hint }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 473,
+                          lineNumber: 477,
                           columnNumber: 56
                         }) : null,
                         /* @__PURE__ */ jsxDEV(Icon, { name: "tick", className: "local-evidencehub-rview-tick" }, void 0, false, {
                           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 474,
+                          lineNumber: 478,
                           columnNumber: 41
                         })
                       ]
@@ -519,13 +520,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 458,
+                      lineNumber: 462,
                       columnNumber: 37
                     }
                   )),
                   /* @__PURE__ */ jsxDEV(ViewLinks, { links: props.viewlinks ?? [], tableurl: props.tableurl, label: labels.coretable }, void 0, false, {
                     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                    lineNumber: 477,
+                    lineNumber: 481,
                     columnNumber: 33
                   })
                 ]
@@ -534,17 +535,17 @@ const Bar = /* @__PURE__ */ __name((props) => {
               true,
               {
                 fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 449,
+                lineNumber: 453,
                 columnNumber: 29
               }
             )
           ] }, void 0, true, {
             fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 447,
+            lineNumber: 451,
             columnNumber: 25
           }),
-          props.downloads.length > 0 ? /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-anchor", children: [
-            iconbutton("download", "download", labels.download, chevron),
+          props.downloads.length > 0 || props.downloadheld ? /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-anchor", children: [
+            iconbutton("download", "download", labels.download, chevron, props.downloadheld),
             /* @__PURE__ */ jsxDEV(
               "div",
               {
@@ -552,7 +553,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                 id: uid + "download",
                 role: "menu",
                 "aria-label": labels.download,
-                hidden: layer !== "download",
+                hidden: layer !== "download" || props.downloadheld,
                 onKeyDown: menuKeys,
                 children: props.downloads.map((link) => /* @__PURE__ */ jsxDEV(
                   "a",
@@ -564,12 +565,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     children: [
                       /* @__PURE__ */ jsxDEV(Icon, { name: "download" }, void 0, false, {
                         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                        lineNumber: 499,
+                        lineNumber: 503,
                         columnNumber: 45
                       }),
                       /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-menu-label", children: link.label }, void 0, false, {
                         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                        lineNumber: 500,
+                        lineNumber: 504,
                         columnNumber: 45
                       })
                     ]
@@ -578,7 +579,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                   true,
                   {
                     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                    lineNumber: 492,
+                    lineNumber: 496,
                     columnNumber: 41
                   }
                 ))
@@ -587,33 +588,33 @@ const Bar = /* @__PURE__ */ __name((props) => {
               false,
               {
                 fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 483,
+                lineNumber: 487,
                 columnNumber: 33
               }
             )
           ] }, void 0, true, {
             fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 481,
+            lineNumber: 485,
             columnNumber: 29
           }) : null
         ] }, void 0, true, {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 368,
+          lineNumber: 372,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 364,
+        lineNumber: 368,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-capsule local-evidencehub-rview-searchcap", children: searchopen ? /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-search", children: [
         props.searching && searched ? /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-spin", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 512,
+          lineNumber: 516,
           columnNumber: 35
         }) : /* @__PURE__ */ jsxDEV(Icon, { name: "search" }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 513,
+          lineNumber: 517,
           columnNumber: 35
         }),
         /* @__PURE__ */ jsxDEV(
@@ -643,7 +644,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 514,
+            lineNumber: 518,
             columnNumber: 29
           }
         ),
@@ -664,7 +665,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
               },
               children: /* @__PURE__ */ jsxDEV(Icon, { name: "eraser" }, void 0, false, {
                 fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 552,
+                lineNumber: 556,
                 columnNumber: 37
               })
             },
@@ -672,14 +673,14 @@ const Bar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 541,
+              lineNumber: 545,
               columnNumber: 33
             }
           )
         ) : null
       ] }, void 0, true, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 510,
+        lineNumber: 514,
         columnNumber: 25
       }) : /* @__PURE__ */ jsxDEV(
         "button",
@@ -695,7 +696,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           },
           children: /* @__PURE__ */ jsxDEV(Icon, { name: "search" }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 568,
+            lineNumber: 572,
             columnNumber: 29
           })
         },
@@ -703,12 +704,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 557,
+          lineNumber: 561,
           columnNumber: 25
         }
       ) }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 508,
+        lineNumber: 512,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -732,13 +733,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 573,
+          lineNumber: 577,
           columnNumber: 17
         }
       )
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 363,
+      lineNumber: 367,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -762,12 +763,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
               children: [
                 /* @__PURE__ */ jsxDEV("span", { children: chip.text }, void 0, false, {
                   fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                  lineNumber: 607,
+                  lineNumber: 611,
                   columnNumber: 25
                 }),
                 /* @__PURE__ */ jsxDEV(Icon, { name: "close" }, void 0, false, {
                   fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                  lineNumber: 608,
+                  lineNumber: 612,
                   columnNumber: 25
                 })
               ]
@@ -776,7 +777,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 597,
+              lineNumber: 601,
               columnNumber: 21
             }
           )),
@@ -793,12 +794,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
               children: [
                 /* @__PURE__ */ jsxDEV("span", { children: fill(labels.searchchip, props.search.trim()) }, void 0, false, {
                   fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                  lineNumber: 621,
+                  lineNumber: 625,
                   columnNumber: 25
                 }),
                 /* @__PURE__ */ jsxDEV(Icon, { name: "close" }, void 0, false, {
                   fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-                  lineNumber: 622,
+                  lineNumber: 626,
                   columnNumber: 25
                 })
               ]
@@ -807,7 +808,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 612,
+              lineNumber: 616,
               columnNumber: 21
             }
           ) : null,
@@ -827,7 +828,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 626,
+              lineNumber: 630,
               columnNumber: 21
             }
           ) : null,
@@ -838,13 +839,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 590,
+        lineNumber: 594,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 354,
+    lineNumber: 358,
     columnNumber: 9
   });
 }, "Bar");

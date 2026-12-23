@@ -593,6 +593,11 @@ describe('rows that do not follow the filters on show', () => {
         expect(shell.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(2);
         press('[role="radio"]', 'Expired');
         expect(downloads()).toBe(0);
+        // Its button keeps its place, so the ones beside it do not move under a press, and opens nothing.
+        const held = at('button[aria-label="download"]');
+        expect(held.getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(held);
+        expect(held.getAttribute('aria-expanded')).toBe('false');
         fireEvent.click(at('tbody input[type="checkbox"]'));
         expect(at('[data-region="local-evidencehub-dock"]')).toBeNull();
         await fail(to(FILTERS)[0]);
@@ -612,6 +617,34 @@ describe('rows that do not follow the filters on show', () => {
         await answer(to(ROWS)[2], rowsAnswer(['Ana'], {filters: [set(STATUS, '3'), TYPE]}));
         expect(downloads()).toBe(1);
         expect(shell.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(1);
+    });
+
+    it('are not selected either once the filter is stored and its rows have not come, or could not be read', async() => {
+        await mount(rowsAnswer(['Ana', 'Bia']));
+        press('[role="radio"]', 'Expired');
+        await answer(to(FILTERS)[0], true);
+        fireEvent.click(at('thead input[type="checkbox"]'));
+        expect(at('[data-region="local-evidencehub-dock"]')).toBeNull();
+        await fail(to(ROWS)[1]);
+        expect(shell.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(0);
+        expect((at('thead input[type="checkbox"]') as HTMLInputElement).disabled).toBe(true);
+        expect(at('[data-region="local-evidencehub-dock"]')).toBeNull();
+        // The server holds the filter by now, so the download is right.
+        expect(downloads()).toBe(1);
+        fireEvent.click(region().querySelector('[role="alert"] button') as HTMLElement);
+        await answer(to(ROWS)[2], rowsAnswer(['Ana'], {filters: [set(STATUS, '3'), TYPE]}));
+        // What was ticked meanwhile counts now, on the one row that is among the right ones.
+        expect(shell.querySelectorAll('tbody input[type="checkbox"]:checked')).toHaveLength(1);
+        expect(at('[data-region="local-evidencehub-dock"]')).not.toBeNull();
+    });
+
+    it('are downloaded in the order the heading shows', async() => {
+        await mount(rowsAnswer(['Ana']));
+        sort();
+        await fail(to(ROWS)[1]);
+        const link = at('a[href*="download=csv"]').getAttribute('href') ?? '';
+        expect(link).toContain('dir=asc');
+        expect(at('th[aria-sort="ascending"]')).not.toBeNull();
     });
 
     it('are those of a failed accounts choice too, not those of a failed column', async() => {

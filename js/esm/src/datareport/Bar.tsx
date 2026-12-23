@@ -78,6 +78,8 @@ type BarProps = {
     tableurl: string,
     viewlinks?: ViewLink[],
     downloads: DownloadLink[],
+    /** Whether the download is held back for now: its button keeps its place, so the ones beside it do not move. */
+    downloadheld?: boolean,
     search: string,
     searchmin: number,
     searching: boolean,
@@ -316,21 +318,23 @@ export const Bar = (props: BarProps): ReactElement => {
      * @param {string} icon The icon's name.
      * @param {string} name The button's accessible name.
      * @param {object|null} extra What follows the icon: a chevron or the loud counter.
+     * @param {boolean} held Whether it opens nothing for now; it keeps its place.
      * @returns {object} The button.
      */
-    const iconbutton = (which: Layer, icon: string, name: string, extra: ReactElement | null): ReactElement => (
+    const iconbutton = (which: Layer, icon: string, name: string, extra: ReactElement | null, held = false): ReactElement => (
         <button
             type="button"
             className="local-evidencehub-rview-iconbtn"
             aria-label={name}
             data-local-evidencehub-tip={name}
             aria-haspopup={which === 'filters' ? 'dialog' : 'menu'}
-            aria-expanded={layer === which}
+            aria-expanded={layer === which && !held}
+            aria-disabled={held || undefined}
             aria-controls={uid + which}
             ref={(element) => {
                 triggers.current[which ?? ''] = element;
             }}
-            onClick={() => toggle(which)}
+            onClick={() => (held ? undefined : toggle(which))}
         >
             <Icon name={icon} />
             {extra}
@@ -477,15 +481,15 @@ export const Bar = (props: BarProps): ReactElement => {
                                 <ViewLinks links={props.viewlinks ?? []} tableurl={props.tableurl} label={labels.coretable} />
                             </div>
                         </div>
-                        {props.downloads.length > 0 ? (
+                        {props.downloads.length > 0 || props.downloadheld ? (
                             <div className="local-evidencehub-rview-anchor">
-                                {iconbutton('download', 'download', labels.download, chevron)}
+                                {iconbutton('download', 'download', labels.download, chevron, props.downloadheld)}
                                 <div
                                     className="local-evidencehub-rview-menu"
                                     id={uid + 'download'}
                                     role="menu"
                                     aria-label={labels.download}
-                                    hidden={layer !== 'download'}
+                                    hidden={layer !== 'download' || props.downloadheld}
                                     onKeyDown={menuKeys}
                                 >
                                     {props.downloads.map((link) => (

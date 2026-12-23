@@ -68,8 +68,10 @@ type BarProps = {
     appliedsearch: string,
     sort: string,
     direction: '' | 'asc' | 'desc',
-    /** Whether the rows can be downloaded now: they have arrived and there are some. */
+    /** Whether there are rows to download: they have arrived and there are some. */
     downloadable: boolean,
+    /** Whether the server would send other rows for now: a filter or the accounts chosen are not stored. */
+    downloadheld: boolean,
     onScope: (scope: Scope) => void,
     onSearch: (text: string) => void,
     onFilter: (filter: Filter, value: string) => void,
@@ -210,7 +212,8 @@ export const Bar = (props: BarProps): ReactElement => {
      */
     const named = (name: string): Filter | undefined => filters.find((filter) => filter.name === name);
     const query = downloadQuery(props.scope, props.appliedsearch, props.sort, props.direction);
-    const downloads: DownloadLink[] = props.downloadable && props.downloadurl !== '' ? props.formats.map((format) => ({
+    const offers = props.downloadable && props.downloadurl !== '';
+    const downloads: DownloadLink[] = offers && !props.downloadheld ? props.formats.map((format) => ({
         key: format.value,
         label: format.label,
         href: `${props.downloadurl}&${query}&download=${encodeURIComponent(format.value)}`,
@@ -256,6 +259,7 @@ export const Bar = (props: BarProps): ReactElement => {
                 {key: 'matrix', label: labels.matrix, href: matrixHref(props.matrixurl, props.scope), icon: 'matrix'},
             ]}
             downloads={downloads}
+            downloadheld={offers && props.downloadheld}
             search={props.search}
             searchmin={props.searchmin}
             searching={props.searching}
