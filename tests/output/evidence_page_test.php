@@ -266,6 +266,7 @@ final class evidence_page_test extends \advanced_testcase {
         $this->assertTrue($health['hascompetencies']);
         $this->assertSame(status::label(status::STATUS_VALID), $health['competencies'][0]['statuslabel']);
         $this->assertArrayNotHasKey('expiry', $health['competencies'][0], 'A restricted evidence showed a validity date.');
+        $this->assertArrayNotHasKey('expirylabel', $health['competencies'][0], 'The line that prints the date stayed.');
         $this->assertFalse($items[$this->bareid]['hascompetencies']);
 
         $this->grant($reader, ['local/evidencehub:viewsensitive']);

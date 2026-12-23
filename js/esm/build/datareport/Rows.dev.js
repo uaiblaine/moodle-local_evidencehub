@@ -6,9 +6,10 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  *
  * The first load draws a skeleton of the grid or of the cards, with aria-busy and a status for
  * assistive technology; later loads keep the old rows, dimmed, under a 2 px progress line. A failed
- * read says so with a retry, above the old rows when there are some. No rows is the empty state, worded
- * for a filtered view or an empty one. The rows themselves (the view's grid or cards) are the children;
- * a dock the view keeps under them (a queue's decision bar) follows the region.
+ * read says so with a retry, above the old rows when there are some and in place of the empty state, which
+ * would answer for criteria nobody read. No rows is the empty state, worded for a filtered view or an
+ * empty one. The rows themselves (the view's grid or cards) are the children; a dock the view keeps under
+ * them (a queue's decision bar) follows the region.
  *
  * Strings read from the view's labels: caption, loading, loaderror, retry, empty, nomatch, nomatchhelp,
  * scrollhint.
@@ -31,41 +32,41 @@ const RowsContent = /* @__PURE__ */ __name(({
   children,
   onRetry
 }) => {
-  const retry = /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-error", children: [
+  const retry = /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-error", role: "alert", children: [
     labels.loaderror,
     " ",
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onRetry, children: labels.retry }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 68,
+      lineNumber: 69,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-    lineNumber: 66,
+    lineNumber: 67,
     columnNumber: 9
   });
-  if (!loaded && error) {
+  if (error && (!loaded || total === 0)) {
     return retry;
   }
   if (!loaded) {
     return /* @__PURE__ */ jsxDEV(Fragment, { children: [
       cards ? /* @__PURE__ */ jsxDEV(CardsSkeleton, { single: narrow }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 77,
+        lineNumber: 78,
         columnNumber: 26
       }) : /* @__PURE__ */ jsxDEV(GridSkeleton, { ...skeleton }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 77,
+        lineNumber: 78,
         columnNumber: 62
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: labels.loading }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 78,
+        lineNumber: 79,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 76,
+      lineNumber: 77,
       columnNumber: 13
     });
   }
@@ -73,17 +74,17 @@ const RowsContent = /* @__PURE__ */ __name(({
     return /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-empty", children: [
       /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-empty-title", children: filtered ? labels.nomatch : labels.empty }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 85,
+        lineNumber: 86,
         columnNumber: 17
       }),
       filtered ? /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-empty-text", children: labels.nomatchhelp }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 86,
+        lineNumber: 87,
         columnNumber: 29
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 84,
+      lineNumber: 85,
       columnNumber: 13
     });
   }
@@ -92,12 +93,12 @@ const RowsContent = /* @__PURE__ */ __name(({
     children,
     cards ? null : /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-hint", children: labels.scrollhint }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 95,
+      lineNumber: 96,
       columnNumber: 29
     })
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-    lineNumber: 92,
+    lineNumber: 93,
     columnNumber: 9
   });
 }, "RowsContent");
@@ -112,12 +113,12 @@ const RowsRegion = /* @__PURE__ */ __name((props) => /* @__PURE__ */ jsxDEV(Frag
       children: [
         props.loading && props.loaded ? /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-progress" }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-          lineNumber: 114,
+          lineNumber: 115,
           columnNumber: 46
         }) : null,
         /* @__PURE__ */ jsxDEV(RowsContent, { ...props }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-          lineNumber: 115,
+          lineNumber: 116,
           columnNumber: 13
         })
       ]
@@ -126,14 +127,14 @@ const RowsRegion = /* @__PURE__ */ __name((props) => /* @__PURE__ */ jsxDEV(Frag
     true,
     {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 108,
+      lineNumber: 109,
       columnNumber: 9
     }
   ),
   props.dock ?? null
 ] }, void 0, true, {
   fileName: "public/local/evidencehub/js/esm/src/datareport/Rows.tsx",
-  lineNumber: 107,
+  lineNumber: 108,
   columnNumber: 5
 }), "RowsRegion");
 export {

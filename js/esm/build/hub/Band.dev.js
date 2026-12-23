@@ -144,7 +144,7 @@ const Band = /* @__PURE__ */ __name((props) => {
   const { labels, summary, loading, error, canfilter, chosenstatus, onStatus, onCompetency, onRetry } = props;
   let body;
   if (summary === null && error) {
-    body = /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-error", children: [
+    body = /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-error", role: "alert", children: [
       labels.loaderror,
       " ",
       /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onRetry, children: labels.retry }, void 0, false, {
@@ -180,7 +180,7 @@ const Band = /* @__PURE__ */ __name((props) => {
     const statusmost = Math.max(1, ...distribution.map((entry) => entry.count));
     const worstmost = Math.max(1, ...summary.worst.map((entry) => entry.count));
     body = /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-dim", children: [
-      error ? /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-error", children: [
+      error ? /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-error", role: "alert", children: [
         labels.loaderror,
         " ",
         /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onRetry, children: labels.retry }, void 0, false, {

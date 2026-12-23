@@ -105,7 +105,7 @@ index.php         the hub: the list (output/hub_report_view, the React view's sh
                   drawer: amd/src/drawer (core/modal subclass, templates/drawer), body from lib.php's
                   output_fragment_pair (output/pair_drawer, templates/pair_drawer)
 js/esm/src/       the list in React: datareport/ (the mould's parts), hub/ (HubView, Band, Bar, Grid, Cards,
-                  Dock, export.ts); js/esm/build holds the bundle and its manifest
+                  Dock, export.ts); js/esm/build holds the bundle and its manifest; js/esm/tests is Jest's
 verify.php        the public verification page of a dossier (output/verify_page); gated by verifydossier
                   (dossier::can_verify(), the guest role for a visitor not logged in), as tool_certificate
 settings.php      the admin entries, and the dossier settings page (local/dossier_config reads them)
@@ -248,9 +248,16 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
 - **A report persistent is the plugin's by its source, never by its component** (`reportpersistents::is_plugins()`):
   core's services create a persistent under any component a client names, before `can_view()`; a new system report
   class joins `SOURCES` (a test lists the tree).
+- **The list's empty search folds with the click that leaves it, never under it** (`datareport/press.ts`, a copy of
+  theme_dimensions' `filterline/press.ts`): the buttons beside the field move with the fold, so at the press the click
+  was lost. Another fold on blur goes through it too (`press_source_test`).
+- **The list's newest choice wins** (`HubView`): core's filter store is replaced whole, so a filter is built on `wanted`
+  and a column on `gridasked`, never on the last answer; writes go one at a time (`inTurn()`), a read waits for them,
+  and a failed one is sent again before the next read. A new write the rows depend on goes through `writeThenRead()`.
 
 ## Testing notes
 
+- **Jest** runs `js/esm/tests` under core's own `jest.config.js`: `mdl ci moodle-local_evidencehub --only jest`.
 - `tests/generator/lib.php` writes rows directly (`create_meta()` creates the core evidence too);
   move each method onto the real API when its stage lands. `create_meta()` stays direct on
   purpose: the privacy scenario seeds verified rows, which `details::save()` cannot write.

@@ -4,8 +4,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The report's filters as core stores them, read and rewritten for the panel, the chips and the band.
  *
  * Core keeps every filter value of a report for a user in one store, keyed "<filter>_<field>", and
- * core_reportbuilder_set_filters REPLACES that whole set. So a change to one filter is written as every
- * stored value, with that filter's own keys changed, and a removal as every other filter's keys. Every
+ * core_reportbuilder_set_filters REPLACES that whole set. So a change to one filter is made on the whole list
+ * (withChoice(), without()), which the view draws at once, and written as every value of it (allValues()). Every
  * filter the panel draws is a choice of one option from a list (the rows answer names its facet
  * "choice"): core's select and the plugin's reader_select, cohort and validuntil, which all store
  * "<filter>_operator" and "<filter>_value" and read EQUAL_TO with one value. The worker's name, a text
@@ -41,21 +41,15 @@ const chosen = /* @__PURE__ */ __name((filter) => {
   }
   return String(value);
 }, "chosen");
-const without = /* @__PURE__ */ __name((filters, filter) => {
-  const values = allValues(filters);
-  for (const key of Object.keys(values)) {
-    if (key.startsWith(`${filter.name}_`)) {
-      delete values[key];
-    }
-  }
-  return values;
-}, "without");
-const withChoice = /* @__PURE__ */ __name((filters, filter, value) => {
-  const values = without(filters, filter);
-  values[`${filter.name}_operator`] = value === "" ? ANY_VALUE : EQUAL_TO;
-  values[`${filter.name}_value`] = value;
-  return values;
-}, "withChoice");
+const without = /* @__PURE__ */ __name((filters, filter) => filters.map((one) => filter === void 0 || one.name === filter.name ? { ...one, applied: false, values: "{}" } : one), "without");
+const withChoice = /* @__PURE__ */ __name((filters, filter, value) => filters.map((one) => one.name === filter.name ? {
+  ...one,
+  applied: value !== "",
+  values: JSON.stringify({
+    [`${one.name}_operator`]: value === "" ? ANY_VALUE : EQUAL_TO,
+    [`${one.name}_value`]: value
+  })
+} : one), "withChoice");
 const chosenLabel = /* @__PURE__ */ __name((filter) => {
   const value = chosen(filter);
   if (value === "") {

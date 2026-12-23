@@ -128,7 +128,7 @@ export const Band = (props: BandProps): ReactElement => {
     let body: ReactElement;
     if (summary === null && error) {
         body = (
-            <p className="local-evidencehub-rview-error">
+            <p className="local-evidencehub-rview-error" role="alert">
                 {labels.loaderror}{' '}
                 <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{labels.retry}</button>
             </p>
@@ -148,7 +148,7 @@ export const Band = (props: BandProps): ReactElement => {
         body = (
             <div className="local-evidencehub-rview-dim">
                 {error ? (
-                    <p className="local-evidencehub-rview-error">
+                    <p className="local-evidencehub-rview-error" role="alert">
                         {labels.loaderror}{' '}
                         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{labels.retry}</button>
                     </p>
