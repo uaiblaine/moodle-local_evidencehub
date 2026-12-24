@@ -31,7 +31,7 @@ use local_evidencehub\tests\held_lock_factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
- * Only the rows whose transition has come are recomputed, oldest first, one chunk per run.
+ * Only the rows whose transition has come are recomputed, oldest first, until none is due or the time is spent.
  *
  * @package    local_evidencehub
  * @category   test
@@ -119,14 +119,14 @@ final class evaluate_validity_test extends \advanced_testcase {
     }
 
     /**
-     * One run takes one chunk, the oldest transitions first; the next run takes the rest.
+     * One due row more than a chunk, oldest first, with nothing behind them and of ids no user has: their
+     * recomputation removes them.
      *
-     * @return void
+     * @return int The userid of the newest.
      */
-    public function test_one_chunk_per_run_oldest_first(): void {
+    private function chunk_and_one(): int {
         global $DB;
         $records = $this->getDataGenerator()->get_plugin_generator('local_evidencehub');
-        // Rows with nothing behind them, of ids no user has: their recomputation removes them.
         $first = (int) $DB->get_field_sql('SELECT MAX(id) FROM {user}') + 1000;
         for ($i = 0; $i <= status_repository::CHUNK; $i++) {
             $records->create_status([
@@ -135,10 +135,35 @@ final class evaluate_validity_test extends \advanced_testcase {
                 'nexttransition' => $this->now - 10000 + $i,
             ]);
         }
+        return $first + status_repository::CHUNK;
+    }
+
+    /**
+     * One run goes on until nothing is due, however many certificates expired at the same midnight.
+     *
+     * @return void
+     */
+    public function test_a_run_drains_every_due_row(): void {
+        global $DB;
+        $this->chunk_and_one();
+        $this->assertStringContainsString('Recomputed ' . (status_repository::CHUNK + 1) . ' due', $this->run_task());
+        $this->assertSame(0, $DB->count_records(status_repository::TABLE));
+    }
+
+    /**
+     * A run whose time is spent stops after its chunk, the oldest transitions first; the next run takes the rest.
+     *
+     * @return void
+     */
+    public function test_a_run_out_of_time_leaves_the_newest_for_the_next(): void {
+        global $DB;
+        $newest = $this->chunk_and_one();
+        // Every reading of the clock takes a second, so one chunk outlasts the run.
+        $this->mock_clock_with_incrementing($this->now);
         $this->assertStringContainsString('Recomputed ' . status_repository::CHUNK . ' due', $this->run_task());
         $left = $DB->get_records(status_repository::TABLE);
         $this->assertCount(1, $left);
-        $this->assertSame($first + status_repository::CHUNK, (int) reset($left)->userid, 'A newer row went before an older one.');
+        $this->assertSame($newest, (int) reset($left)->userid, 'A newer row went before an older one.');
 
         $this->run_task();
         $this->assertSame(0, $DB->count_records(status_repository::TABLE));

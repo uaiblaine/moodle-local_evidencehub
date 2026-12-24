@@ -56,8 +56,8 @@ No DB, no globals, no clock: everything comes in.
   - Evidence candidates come from every core evidence linked to the competency and owned by the
     user, with or without a meta row (without: `complete` false).
   - A rating candidate exists when the policy kind is technical or behavioural and the user
-    competency is proficient: `issue` = the day of the latest rating (`competency_evidence` row
-    with a grade) in site timezone, `expiry` = `issue + cyclemonths` (month clamp,
+    competency is proficient: `issue` = the day of the latest proficient rating (`competency_evidence` row
+    whose grade the scale counts as proficient, or the grade in force) in site timezone, `expiry` = `issue + cyclemonths` (month clamp,
     `meta::add_months()`) when `cyclemonths > 0`, else null. Behavioural policies count ONLY the
     rating candidate; regulatory policies NEVER count a rating.
 - Counted set `E`: complete, verified if `requireverified`, `hours ≥ minhours` if set; for a
@@ -130,9 +130,9 @@ Every observer only decides WHAT to recompute and calls the repository.
 
 ### Tasks (`db/tasks.php`, `classes/task/`)
 
-- `evaluate_validity` (scheduled, hourly at a fixed minute): status rows with
-  `nexttransition <= time()`, oldest first, in chunks of 500 per run (a cap so one run stays
-  short), each through `recompute()`.
+- `evaluate_validity` (scheduled, hourly at a fixed minute; since 2026100529 every five minutes, chunk after chunk
+  until nothing is due or five minutes passed): status rows with
+  `nexttransition <= time()`, oldest first, in chunks of 500, each through `recompute()`.
 - `reconcile_validity` (scheduled, weekly, Sunday 03:xx): every pair that has a linked evidence,
   a status row, or (for competencies whose resolved policy counts ratings) a proficient user
   competency, recomputed in chunks; it heals a missed event. It reports counts through `mtrace`.

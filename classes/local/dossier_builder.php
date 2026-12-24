@@ -274,19 +274,37 @@ final class dossier_builder {
         }
         [$userin, $userparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'dbsu');
         [$compin, $compparams] = $DB->get_in_or_equal($competencyids, SQL_PARAMS_NAMED, 'dbsc');
+        $deciding = 'm.userevidenceid, m.issuedate, m.expirydate, m.issuer, m.verifystatus,
+                     t.name AS typename, t.issensitive AS typesensitive';
         $sql = "SELECT s.id, s.userid, s.competencyid, s.status, s.effectiveexpiry, s.issensitive, s.metaid,
-                       m.userevidenceid, m.issuedate, m.expirydate, m.issuer, m.verifystatus,
-                       t.name AS typename, t.issensitive AS typesensitive
+                       s.nexttransition, $deciding
                   FROM {" . status_repository::TABLE . "} s
              LEFT JOIN {" . details::TABLE . "} m ON m.id = s.metaid
              LEFT JOIN {local_evidencehub_type} t ON t.id = m.typeid
                  WHERE s.userid $userin AND s.competencyid $compin";
         $statuses = [];
-        $rs = $DB->get_recordset_sql($sql, $userparams + $compparams);
-        foreach ($rs as $record) {
-            $statuses[(int) $record->userid][(int) $record->competencyid] = $record;
+        foreach ($DB->get_records_sql($sql, $userparams + $compparams) as $record) {
+            // The verdict is issued for good: a pair whose own transition is due is certified as it is now.
+            $current = status_repository::as_of_now($record);
+            if ($current === null) {
+                continue;
+            }
+            if ($current !== $record && (int) $current->metaid !== (int) $record->metaid) {
+                $evidence = $DB->get_record_sql(
+                    "SELECT m.id AS metaid, $deciding
+                       FROM {" . details::TABLE . "} m
+                       JOIN {local_evidencehub_type} t ON t.id = m.typeid
+                      WHERE m.id = :metaid",
+                    ['metaid' => (int) $current->metaid]
+                );
+                // No evidence decides: the columns the join left stay on the record, so each is emptied.
+                $evidence = $evidence ?: array_fill_keys([
+                    'userevidenceid', 'issuedate', 'expirydate', 'issuer', 'verifystatus', 'typename', 'typesensitive',
+                ], null);
+                $current = (object) ((array) $evidence + (array) $current);
+            }
+            $statuses[(int) $current->userid][(int) $current->competencyid] = $current;
         }
-        $rs->close();
         return $statuses;
     }
 

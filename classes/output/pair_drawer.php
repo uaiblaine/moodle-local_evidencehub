@@ -122,7 +122,7 @@ class pair_drawer implements renderable, templatable {
         $frameworkcontextid = $DB->get_field('competency_framework', 'contextid', ['id' => $competency->competencyframeworkid]);
         $frameworkcontext = \context::instance_by_id((int) $frameworkcontextid);
         $row = $DB->get_record(status_repository::TABLE, ['userid' => $this->userid, 'competencyid' => $this->competencyid]);
-        $row = $row ?: null;
+        $row = $row ? status_repository::as_of_now($row) : null;
         $today = status_repository::site_day(\core\di::get(\core\clock::class)->time());
         $types = $DB->get_records('local_evidencehub_type');
         $policy = policy::resolve($this->competencyid, (int) $competency->competencyframeworkid);
@@ -270,6 +270,9 @@ class pair_drawer implements renderable, templatable {
      */
     private function items(?\stdClass $row, array $types, int $today): array {
         global $DB;
+        $canverify = details::can_verify($this->userid);
+        // Before anything the timeline shows is read ({@see details::digests()}).
+        $digests = $canverify ? details::digests($this->userid) : [];
         $sql = "SELECT ue.id, ue.name, m.id AS metaid, m.typeid, m.issuedate, m.expirydate, m.noexpiry, m.issuer,
                        m.hours, m.verifystatus, m.verifiedby, m.timeverified
                   FROM {competency_userevidencecomp} uec
@@ -288,7 +291,6 @@ class pair_drawer implements renderable, templatable {
 
         $usercontext = \context_user::instance($this->userid);
         $canedit = user_evidence::can_manage_user($this->userid);
-        $canverify = details::can_verify($this->userid);
         $decidingid = ($row !== null && $row->metaid !== null) ? (int) $row->metaid : null;
         $covers = $row !== null && in_array((int) $row->status, self::COVERING, true);
 
@@ -306,6 +308,7 @@ class pair_drawer implements renderable, templatable {
                 'typename' => '',
                 'gap' => '',
                 'canverify' => false,
+                'digest' => '',
                 // An evidence without details opens the same form to complete them.
                 'canedit' => $canedit,
             ];
@@ -328,6 +331,7 @@ class pair_drawer implements renderable, templatable {
                 // Who may not read the details may neither change nor decide on them.
                 $item['canedit'] = $canedit && !$item['restricted'];
                 $item['canverify'] = $canverify && !$item['restricted'];
+                $item['digest'] = $item['canverify'] ? ($digests[$meta->id] ?? '') : '';
             }
             if (!$item['restricted']) {
                 $state = self::state($meta, $covers && $meta !== null && $meta->id === $decidingid, $today);

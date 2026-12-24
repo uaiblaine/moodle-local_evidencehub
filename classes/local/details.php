@@ -20,6 +20,7 @@ use core_competency\user_evidence;
 use local_evidencehub\event\evidence_details_updated;
 use local_evidencehub\event\evidence_rejected;
 use local_evidencehub\event\evidence_verified;
+use local_evidencehub\task\reset_decision;
 
 /**
  * The validity details of a core user evidence: the one API every page, form and observer calls.
@@ -198,11 +199,71 @@ final class details {
      * @return bool Whether the details went back to pending.
      */
     public static function apply_edit_rule(\stdClass $meta, int $actorid): bool {
-        $fresh = self::locked((int) $meta->id, function () use ($meta, $actorid): \stdClass {
+        return self::reset_locked($meta, fn(\stdClass $fresh): bool => self::reset_row($fresh, $actorid));
+    }
+
+    /**
+     * The edit rule for an observer: when another writer holds the row, the reset is queued instead of lost.
+     *
+     * Core's event manager swallows an observer's exception, so a reset refused by a busy lock would leave the
+     * decision standing on content nobody decided on. Whether the actor may keep the decision is judged now: the
+     * task that resets later runs without their session.
+     *
+     * @param \stdClass $meta The meta row; changed in place when it resets.
+     * @param int $actorid Who changed the evidence.
+     * @return bool Whether the caller may go on; false when the reset is queued, and the recomputation with it.
+     */
+    public static function apply_edit_rule_or_queue(\stdClass $meta, int $actorid): bool {
+        try {
+            self::apply_edit_rule($meta, $actorid);
+        } catch (\moodle_exception $e) {
+            if ($e->errorcode !== 'errorlocked' || $e->module !== 'local_evidencehub') {
+                throw $e;
+            }
+            if (!self::may_decide($meta, $actorid)) {
+                $task = new reset_decision();
+                $task->set_custom_data(['metaid' => (int) $meta->id, 'actorid' => $actorid, 'changed' => time()]);
+                \core\task\manager::queue_adhoc_task($task);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Send a decision back to pending for a change made at a given time: the queued half of
+     * {@see self::apply_edit_rule_or_queue()}.
+     *
+     * A decision taken after the change stands: it was compared with the changed content ({@see self::digest()}).
+     *
+     * @param \stdClass $meta The meta row; changed in place when it resets.
+     * @param int $actorid Who changed the evidence.
+     * @param int $changed When they did.
+     * @return bool Whether the details went back to pending.
+     */
+    public static function reset_decided_before(\stdClass $meta, int $actorid, int $changed): bool {
+        return self::reset_locked($meta, function (\stdClass $fresh) use ($actorid, $changed): bool {
+            if ((int) $fresh->verifystatus === meta::VERIFY_PENDING || (int) $fresh->timeverified > $changed) {
+                return false;
+            }
+            self::write_reset($fresh, $actorid);
+            return true;
+        });
+    }
+
+    /**
+     * Run a reset on the fresh row under its lock, and hand the caller's row the decision it left.
+     *
+     * @param \stdClass $meta The meta row; its decision columns are changed in place.
+     * @param callable $reset fn(\stdClass $fresh): bool, what resets the fresh row.
+     * @return bool Whether the caller's row went back to pending.
+     */
+    private static function reset_locked(\stdClass $meta, callable $reset): bool {
+        $fresh = self::locked((int) $meta->id, function () use ($meta, $reset): \stdClass {
             global $DB;
             $transaction = $DB->start_delegated_transaction();
             $fresh = $DB->get_record(self::TABLE, ['id' => $meta->id], '*', MUST_EXIST);
-            self::reset_row($fresh, $actorid);
+            $reset($fresh);
             $transaction->allow_commit();
             return $fresh;
         });
@@ -224,13 +285,25 @@ final class details {
      * @return bool Whether the details went back to pending.
      */
     private static function reset_row(\stdClass $meta, int $actorid): bool {
-        global $DB;
         if ((int) $meta->verifystatus === meta::VERIFY_PENDING) {
             return false;
         }
         if (self::may_decide($meta, $actorid)) {
             return false;
         }
+        self::write_reset($meta, $actorid);
+        return true;
+    }
+
+    /**
+     * Write a reset: the decision columns emptied and its row in the trail.
+     *
+     * @param \stdClass $meta The fresh meta row, read under its lock; changed in place.
+     * @param int $actorid Who changed the evidence.
+     * @return void
+     */
+    private static function write_reset(\stdClass $meta, int $actorid): void {
+        global $DB;
         $decision = [
             'verifystatus' => meta::VERIFY_PENDING,
             'verifiedby' => null,
@@ -243,7 +316,6 @@ final class details {
             $meta->$column = $value;
         }
         self::write_audit($meta, $actorid, audit::ACTION_RESET);
-        return true;
     }
 
     /**
@@ -265,7 +337,8 @@ final class details {
      * Whether an actor may decide on a worker's evidence: verify it, reject it, or keep its decision while
      * changing it. The one rule of {@see self::decide()} and {@see self::reset_row()}.
      *
-     * Not the owner; local/evidencehub:verify in the owner's user context; the right to read the evidence,
+     * Not the owner; not in a borrowed session ({@see self::in_borrowed_session()});
+     * local/evidencehub:verify in the owner's user context; the right to read the evidence,
      * as {@see \core_competency\user_evidence::can_read_user()} counts it (userevidenceview or
      * userevidencemanage there), here for the actor rather than the current user, because an observer passes
      * the event's actor; and, when the evidence's type is sensitive, the right to read it.
@@ -280,6 +353,9 @@ final class details {
         if ($actorid === $ownerid) {
             return false;
         }
+        if (self::in_borrowed_session($actorid)) {
+            return false;
+        }
         $context = \context_user::instance($ownerid);
         if (!has_capability('local/evidencehub:verify', $context, $actorid)) {
             return false;
@@ -290,6 +366,94 @@ final class details {
         }
         $sensitive = (bool) $DB->get_field('local_evidencehub_type', 'issensitive', ['id' => (int) $meta->typeid]);
         return !$sensitive || self::can_see_sensitive($ownerid, $actorid);
+    }
+
+    /**
+     * Whether an actor is the current user of a "Log in as" session.
+     *
+     * A decision is recorded under the account's name, in a trail kept for audits: made by somebody else in that
+     * account it would name a person who never decided, and let an owner decide on their own evidence.
+     *
+     * @param int $actorid The user who decides or edits.
+     * @return bool
+     */
+    public static function in_borrowed_session(int $actorid): bool {
+        global $USER;
+        return $actorid === (int) $USER->id && \core\session\manager::is_loggedinas();
+    }
+
+    /**
+     * A digest of what a verifier decides on, for each evidence of a worker with details: the details, core's
+     * evidence with its files, and the competencies it is linked to.
+     *
+     * A page prints it beside its "Verify or reject" button and the decision carries it back
+     * ({@see self::decide()}), so a page must read the digests before the content it shows: a change between the
+     * two reads then refuses the decision instead of slipping under it.
+     *
+     * @param int $ownerid The worker.
+     * @param int|null $metaid Only this meta row, or null for every one of the worker's.
+     * @return array Meta id => digest.
+     */
+    public static function digests(int $ownerid, ?int $metaid = null): array {
+        global $DB;
+        $params = ['ownerid' => $ownerid] + ($metaid === null ? [] : ['metaid' => $metaid]);
+        $sql = "SELECT m.id, m.userevidenceid, m.typeid, m.issuedate, m.expirydate, m.noexpiry, m.issuer, m.authcode,
+                       m.hours, ue.name, ue.description, ue.descriptionformat, ue.url
+                  FROM {" . self::TABLE . "} m
+                  JOIN {competency_userevidence} ue ON ue.id = m.userevidenceid
+                 WHERE m.userid = :ownerid" . ($metaid === null ? '' : ' AND m.id = :metaid');
+        $records = $DB->get_records_sql($sql, $params);
+        if (!$records) {
+            return [];
+        }
+        $evidenceids = array_map(fn(\stdClass $record): int => (int) $record->userevidenceid, $records);
+        [$insql, $inparams] = $DB->get_in_or_equal($evidenceids, SQL_PARAMS_NAMED);
+        $links = $DB->get_records_select(
+            'competency_userevidencecomp',
+            "userevidenceid $insql",
+            $inparams,
+            'competencyid',
+            'id, userevidenceid, competencyid'
+        );
+        $linked = [];
+        foreach ($links as $link) {
+            $linked[(int) $link->userevidenceid][] = (int) $link->competencyid;
+        }
+        $files = dossier_builder::files($evidenceids, [\context_user::instance($ownerid)->id]);
+        $digests = [];
+        foreach ($records as $id => $record) {
+            $evidenceid = (int) $record->userevidenceid;
+            $digests[(int) $id] = hash('sha256', serialize([
+                (array) $record,
+                $linked[$evidenceid] ?? [],
+                array_map(
+                    fn(\stored_file $file): array => [$file->get_filepath(), $file->get_filename(), $file->get_contenthash()],
+                    $files[$evidenceid] ?? []
+                ),
+            ]));
+        }
+        return $digests;
+    }
+
+    /**
+     * The digest of one evidence as it stands now.
+     *
+     * @param \stdClass $meta The meta row: id and userid are read.
+     * @return string The digest, or '' when the evidence is gone.
+     */
+    public static function digest(\stdClass $meta): string {
+        return self::digests((int) $meta->userid, (int) $meta->id)[(int) $meta->id] ?? '';
+    }
+
+    /**
+     * Whether an evidence is still what a verifier was shown; without a digest it never is.
+     *
+     * @param \stdClass $meta The meta row: id and userid are read.
+     * @param string $seen The digest the page printed.
+     * @return bool
+     */
+    public static function is_current(\stdClass $meta, string $seen): bool {
+        return $seen !== '' && hash_equals(self::digest($meta), $seen);
     }
 
     /**
@@ -331,26 +495,30 @@ final class details {
      * Confirm the details of an evidence against its files.
      *
      * @param int $metaid The meta row id.
+     * @param string $seen The digest of what the verifier was shown ({@see self::digests()}).
      * @param string $note An optional note.
      * @return \stdClass The meta row as stored.
      * @throws \required_capability_exception Without local/evidencehub:verify or the right to read the evidence.
-     * @throws \moodle_exception On the user's own evidence, restricted details, or when it is already verified.
+     * @throws \moodle_exception On the user's own evidence, in a borrowed session, on restricted details, when it is
+     *     already verified, or when the evidence is no longer what the verifier was shown.
      */
-    public static function verify(int $metaid, string $note = ''): \stdClass {
-        return self::decide($metaid, meta::VERIFY_VERIFIED, $note);
+    public static function verify(int $metaid, string $seen, string $note = ''): \stdClass {
+        return self::decide($metaid, meta::VERIFY_VERIFIED, $seen, $note);
     }
 
     /**
      * Refuse the details of an evidence, saying why.
      *
      * @param int $metaid The meta row id.
+     * @param string $seen The digest of what the verifier was shown ({@see self::digests()}).
      * @param string $note Why; required.
      * @return \stdClass The meta row as stored.
      * @throws \required_capability_exception Without local/evidencehub:verify or the right to read the evidence.
-     * @throws \moodle_exception On the user's own evidence, restricted details, without a note, or when already rejected.
+     * @throws \moodle_exception On the user's own evidence, in a borrowed session, on restricted details, without a
+     *     note, when already rejected, or when the evidence is no longer what the verifier was shown.
      */
-    public static function reject(int $metaid, string $note): \stdClass {
-        return self::decide($metaid, meta::VERIFY_REJECTED, $note);
+    public static function reject(int $metaid, string $seen, string $note): \stdClass {
+        return self::decide($metaid, meta::VERIFY_REJECTED, $seen, $note);
     }
 
     /**
@@ -358,13 +526,14 @@ final class details {
      *
      * @param int $metaid The meta row id.
      * @param int $state meta::VERIFY_VERIFIED or meta::VERIFY_REJECTED.
+     * @param string $seen The digest of what the verifier was shown.
      * @param string $note The note.
      * @return \stdClass The meta row as stored.
      * @throws \required_capability_exception Without local/evidencehub:verify or the right to read the evidence.
      * @throws \moodle_exception When a rule of verification refuses the decision, the details are
-     *     restricted for the actor, or another writer holds the row.
+     *     restricted for the actor, the evidence changed since they were shown it, or another writer holds the row.
      */
-    private static function decide(int $metaid, int $state, string $note): \stdClass {
+    private static function decide(int $metaid, int $state, string $seen, string $note): \stdClass {
         global $DB, $USER;
         $meta = $DB->get_record(self::TABLE, ['id' => $metaid], '*', MUST_EXIST);
         // The owner is read from core's evidence, the record the decision is about.
@@ -378,15 +547,21 @@ final class details {
         if ($ownerid === (int) $USER->id) {
             throw new \moodle_exception('cannotverifyown', 'local_evidencehub');
         }
+        if (self::in_borrowed_session((int) $USER->id)) {
+            throw new \moodle_exception('cannotverifyloggedinas', 'local_evidencehub');
+        }
         $note = trim($note);
         if ($state === meta::VERIFY_REJECTED && $note === '') {
             throw new \moodle_exception('rejectneedsnote', 'local_evidencehub');
         }
 
         $actorid = (int) $USER->id;
-        $fresh = self::locked($metaid, function () use ($metaid, $state, $note, $actorid): \stdClass {
+        $fresh = self::locked($metaid, function () use ($metaid, $state, $seen, $note, $actorid): \stdClass {
             global $DB;
             $transaction = $DB->start_delegated_transaction();
+            // Takes the database's own lock on the row: an edit whose outer transaction is still open released the
+            // plugin's lock already, and the reads below must see what it commits.
+            $DB->execute('UPDATE {' . self::TABLE . '} SET id = id WHERE id = :metaid', ['metaid' => $metaid]);
             $fresh = $DB->get_record(self::TABLE, ['id' => $metaid], '*', MUST_EXIST);
             // A refusal commits the empty transaction: a rollback would poison the caller's outer one. The checks
             // above give their own errors; what may_decide() refuses past them is the sensitive type.
@@ -395,6 +570,8 @@ final class details {
                 $refusal = 'errorrestricted';
             } else if ((int) $fresh->verifystatus === $state) {
                 $refusal = $state === meta::VERIFY_VERIFIED ? 'alreadyverified' : 'alreadyrejected';
+            } else if (!self::is_current($fresh, $seen)) {
+                $refusal = 'errorevidencechanged';
             }
             if ($refusal !== null) {
                 $transaction->allow_commit();
@@ -408,7 +585,7 @@ final class details {
                 'verifynote' => $note === '' ? null : $note,
                 'timemodified' => $now,
             ];
-            // Only the decision columns: the details may have changed since the verifier loaded them.
+            // Only the decision columns: a decision never writes the details.
             $DB->update_record(self::TABLE, (object) (['id' => $metaid] + $decision));
             $action = $state === meta::VERIFY_VERIFIED ? audit::ACTION_VERIFIED : audit::ACTION_REJECTED;
             self::write_audit($fresh, $actorid, $action, $decision['verifynote']);

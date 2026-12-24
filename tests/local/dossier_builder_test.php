@@ -574,4 +574,56 @@ final class dossier_builder_test extends \advanced_testcase {
         $this->assertSame([1, 1], $flags($this->build_zip($templateid, [$ana->id, $bia->id])));
         $this->assertSame([0, 0], $flags($this->build_zip($templateid, [$bia->id])), 'Control: plain evidence only.');
     }
+
+    /**
+     * A dossier issued after midnight certifies the pair as it is then, although no task has rewritten its status:
+     * expired with the evidence that lapsed, or valid by the renewal that starts that day, whose details and files go
+     * in. A pair that is not due is certified as stored.
+     *
+     * @return void
+     */
+    public function test_a_due_pair_is_certified_as_it_is_now(): void {
+        $this->setTimezone('UTC', 'UTC');
+        $at = fn(string $utc): int => (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->getTimestamp();
+        $this->mock_clock_with_frozen($at('2026-06-15 12:00'));
+        [$c1, $c2] = $this->competencies(2);
+        $this->regulatory($c1);
+        $templateid = $this->template([$c1, $c2]);
+        $lapsed = $this->worker($templateid);
+        $renewed = $this->worker($templateid);
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_evidencehub');
+        $ending = ['competencyid' => $c1, 'issuedate' => 20250101, 'expirydate' => 20260615, 'issuer' => 'Old centre'];
+        $renewal = ['competencyid' => $c1, 'issuedate' => 20260616, 'expirydate' => 20280615, 'issuer' => 'New centre'];
+        $old = $generator->create_evidence(['userid' => $lapsed->id] + $ending);
+        $generator->create_evidence(['userid' => $renewed->id] + $ending);
+        $new = $generator->create_evidence(['userid' => $renewed->id] + $renewal);
+        get_file_storage()->create_file_from_string([
+            'contextid' => \context_user::instance($renewed->id)->id,
+            'component' => 'core_competency',
+            'filearea' => 'userevidence',
+            'itemid' => $new->userevidenceid,
+            'filepath' => '/',
+            'filename' => 'renewal.pdf',
+        ], 'The renewal');
+        $this->setUser($this->requester([$lapsed, $renewed]));
+        $row = function (\stdClass $worker) use ($templateid, $lapsed, $renewed): \stdClass {
+            $plan = (new dossier_builder(\context_system::instance(), $templateid))->prepare([$lapsed->id, $renewed->id]);
+            return $this->planned($plan, (int) $worker->id);
+        };
+        $before = $row($lapsed);
+        $this->assertSame(status::STATUS_CRITICAL, $before->rows[0]->code, 'Control: the last valid day.');
+        $this->assertNotSame(dossier::READINESS_NOTREADY, $before->readiness);
+
+        $this->mock_clock_with_frozen($at('2026-06-16 00:05'));
+        $after = $row($lapsed);
+        $this->assertSame([status::STATUS_EXPIRED, 20260615], [$after->rows[0]->code, $after->rows[0]->expiry]);
+        $this->assertSame((int) $old->userevidenceid, $after->rows[0]->userevidenceid);
+        $this->assertSame(dossier::READINESS_NOTREADY, $after->readiness);
+
+        $after = $row($renewed);
+        $this->assertSame([status::STATUS_VALID, 20280615], [$after->rows[0]->code, $after->rows[0]->expiry]);
+        $this->assertSame(['New centre', 20260616], [$after->rows[0]->issuer, $after->rows[0]->issuedate]);
+        $this->assertCount(1, $after->files);
+    }
 }

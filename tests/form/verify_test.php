@@ -69,11 +69,18 @@ final class verify_test extends \advanced_testcase {
      * @param int $decision A meta::VERIFY_* decision.
      * @param string $note The note.
      * @param int|null $metaid The meta row; the worker's plain details when null.
+     * @param string|null $digest What the page showed; the evidence as it is now when null.
      * @return verify
      */
-    private function submitted(int $decision, string $note = '', ?int $metaid = null): verify {
+    private function submitted(int $decision, string $note = '', ?int $metaid = null, ?string $digest = null): verify {
         $metaid ??= (int) $this->meta->id;
-        $submission = verify::mock_ajax_submit(['id' => $metaid, 'decision' => $decision, 'note' => $note]);
+        $digest ??= $this->seen($metaid);
+        $submission = verify::mock_ajax_submit([
+            'id' => $metaid,
+            'digest' => $digest,
+            'decision' => $decision,
+            'note' => $note,
+        ]);
         return new verify(null, null, 'post', '', [], true, $submission, true);
     }
 
@@ -134,7 +141,7 @@ final class verify_test extends \advanced_testcase {
      */
     public function test_the_same_decision_again_shows_on_the_field(): void {
         $this->setUser($this->verifier);
-        details::verify((int) $this->meta->id);
+        details::verify((int) $this->meta->id, $this->seen((int) $this->meta->id));
         $form = $this->submitted(meta::VERIFY_VERIFIED);
         $this->assertFalse($form->is_validated());
         $this->assertSame(get_string('alreadyverified', 'local_evidencehub'), $this->errors($form)['decisiongroup']);
@@ -215,5 +222,65 @@ final class verify_test extends \advanced_testcase {
         $this->assertSame(meta::VERIFY_PENDING, $this->state());
         set_config('enabled', 1, 'core_competency');
         $this->assertInstanceOf(verify::class, $this->submitted(meta::VERIFY_VERIFIED));
+    }
+
+    /**
+     * The form as the modal opens it, with the arguments the page's button gave.
+     *
+     * @param array $args The arguments.
+     * @return array The values of its elements.
+     */
+    private function opened(array $args): array {
+        $form = new verify(null, null, 'post', '', [], true, $args);
+        $form->set_data_for_dynamic_submission();
+        return (new \ReflectionProperty(\moodleform::class, '_form'))->getValue($form)->exportValues();
+    }
+
+    /**
+     * The worker changes the evidence between the page and the submission: the decision is refused on its field and
+     * nothing is decided. The form never works out what was shown by itself, so opening it after the change does not
+     * help either; a page that shows the evidence as it is now does.
+     *
+     * @return void
+     */
+    public function test_a_decision_on_details_changed_since_the_page_is_refused(): void {
+        $shown = $this->seen((int) $this->meta->id);
+        $ue = new \core_competency\user_evidence((int) $this->meta->userevidenceid);
+        details::save($ue, $this->details_data(['expirydate' => 20990115]));
+
+        $this->setUser($this->verifier);
+        $opened = $this->opened(['id' => (int) $this->meta->id, 'digest' => $shown]);
+        $this->assertSame($shown, $opened['digest']);
+        $form = $this->submitted(meta::VERIFY_VERIFIED, '', null, $opened['digest']);
+        $this->assertFalse($form->is_validated());
+        $this->assertSame(get_string('errorevidencechanged', 'local_evidencehub'), $this->errors($form)['decisiongroup']);
+        $this->assertSame(meta::VERIFY_PENDING, $this->state());
+
+        // Without the page's argument nothing says what was shown.
+        $this->assertSame('', $this->opened(['id' => (int) $this->meta->id])['digest']);
+        $this->assertFalse($this->submitted(meta::VERIFY_VERIFIED, '', null, '')->is_validated());
+
+        $form = $this->submitted(meta::VERIFY_VERIFIED);
+        $this->assertTrue($form->is_validated(), json_encode($this->errors($form)));
+        $form->process_dynamic_submission();
+        $this->assertSame(meta::VERIFY_VERIFIED, $this->state());
+    }
+
+    /**
+     * The form does not open in a borrowed session; in the verifier's own it does.
+     *
+     * @return void
+     */
+    public function test_the_form_is_refused_in_a_borrowed_session(): void {
+        $shown = $this->seen((int) $this->meta->id);
+        $this->log_in_as($this->verifier);
+        try {
+            $this->submitted(meta::VERIFY_VERIFIED, '', null, $shown);
+            $this->fail('The form was reached in a borrowed session.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('cannotverifyloggedinas', $e->errorcode);
+        }
+        $this->setUser($this->verifier);
+        $this->assertTrue($this->submitted(meta::VERIFY_VERIFIED, '', null, $shown)->is_validated());
     }
 }

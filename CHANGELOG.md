@@ -8,6 +8,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Version 2026100529: a verified evidence no longer proves a competency it was linked to after the verification. Under a
+  policy that requires verified evidence, such a link sends the decision back to pending, as an edit does, unless
+  whoever linked it may decide on the evidence; the verifiers are asked again. A link to a competency that does not
+  require verification, and an unlink, keep the decision. Links made before this version are not reviewed.
+- In the same version, "Verify or reject" decides on what the verifier was shown: when the details, the evidence, its
+  files or its linked competencies changed since the page or the drawer showed them, the decision is refused and the
+  verifier is asked to reload. `details::verify()` and `details::reject()` take the digest of what was shown.
+- In the same version, nobody verifies or rejects inside "Log in as", and an edit made there never keeps a decision.
+- In the same version, a reset that finds the details locked by another writer is queued instead of lost (new ad hoc
+  task `reset_decision`).
+- In the same version, the readiness web service, a new dossier, the verification page's current status, the evidence
+  page, the drawer and the pills no longer read a pair as compliant after its expiry while the task had not reached it.
+  "Evaluate validity transitions" runs every five minutes instead of hourly and goes on until nothing is due (at most
+  five minutes a run), instead of 500 pairs an hour; a site that customised its schedule keeps its own.
+- In the same version, the verifiers are asked when a pending evidence is linked to a competency that requires
+  verification after its details were entered, the order the evidence page leads to.
+- In the same version, a failing rating given in a course that does not push its ratings to learning plans no longer
+  renews the date of an older proficient rating. A pair already dated that way is corrected by the weekly reconcile.
+- In the same version, deleting an account deletes the details of the worker's evidence; the upgrade deletes those
+  whose evidence was already gone. The trail, the dossiers and the export requests stay, and a data request now reaches
+  them after Moodle removed the user context, in the system context.
+- In the same version, the readiness web service answers `ready` false for a template that requires no competency.
+- In the same version, `local/evidencehub:receivealerts` declares the personal data risk: a role that may only override
+  safe capabilities can no longer grant or override it.
+
 - Version 2026100528: the first click after opening the search of the hub's list is no longer lost. With the search
   open and empty, a press on Filters, Columns, View or Download folded the field at once, so the button moved away
   before it was released and nothing opened. The field now folds as the click arrives, for a mouse and for a finger;

@@ -43,7 +43,7 @@ const FORMS = {
 const openForm = (button, userid) => {
     const action = button.dataset.action;
     const id = parseInt(button.dataset.id || '0', 10);
-    const args = action === 'verify' ? {id} : {userid, id};
+    const args = action === 'verify' ? {id, digest: button.dataset.digest} : {userid, id};
     const modal = new ModalForm({
         formClass: FORMS[action].formClass,
         args,

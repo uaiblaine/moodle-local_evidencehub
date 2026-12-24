@@ -49,6 +49,10 @@ use local_evidencehub\local\status;
  * it was created under ({@see reportpersistents::is_plugins()}): core's own provider covers custom reports only, so
  * these are this plugin's to find, export and delete, in the reader's own user context.
  *
+ * Core's cleanup removes the user context of a deleted account within the hour, usually before anybody approves the
+ * deletion request, while the trail and the dossiers stay on purpose. Those rows are then found, exported and deleted
+ * in the system context ({@see self::OWNED}), or no request could ever reach them.
+ *
  * Other users appear as actors (who verified, who acted in the trail, who issued a dossier). They
  * find those rows in their own export, but deleting an actor's data leaves the worker's rows
  * alone, as {@see \core_competency\privacy\provider::delete_data_for_user()} does for its
@@ -157,8 +161,44 @@ class provider implements
         return $collection;
     }
 
+    /** @var array The tables whose rows belong to one user => the column naming them. */
+    private const array OWNED = [
+        'local_evidencehub_meta' => 'userid',
+        'local_evidencehub_status' => 'userid',
+        'local_evidencehub_audit' => 'relateduserid',
+        'local_evidencehub_dossier' => 'userid',
+        'local_evidencehub_export' => 'requestedby',
+    ];
+
     /**
-     * The user contexts holding the user's data, as the worker or as an actor.
+     * The condition that a user has no user context any more.
+     *
+     * @param string $userid The SQL of the user's id.
+     * @return string The condition; CONTEXT_USER is written in, so it holds no placeholder.
+     */
+    private static function without_context(string $userid): string {
+        return "NOT EXISTS (SELECT 1 FROM {context} gone
+                             WHERE gone.contextlevel = " . CONTEXT_USER . " AND gone.instanceid = $userid)";
+    }
+
+    /**
+     * Whose rows a context holds: its own user in a user context, and in the system context a user who has none left.
+     *
+     * @param \context $context The context.
+     * @param int $userid The user asked about.
+     * @return int|null The user whose rows they are, or null for a context that holds none.
+     */
+    private static function subject_of(\context $context, int $userid): ?int {
+        return match ((int) $context->contextlevel) {
+            CONTEXT_USER => (int) $context->instanceid,
+            CONTEXT_SYSTEM => \context_user::instance($userid, IGNORE_MISSING) ? null : $userid,
+            default => null,
+        };
+    }
+
+    /**
+     * The contexts holding the user's data, as the worker or as an actor: user contexts, and the system for the rows
+     * of a user whose own context is gone.
      *
      * @param int $userid The user.
      * @return contextlist
@@ -203,6 +243,16 @@ class provider implements
              WHERE e.requestedby = :userid
         ", ['level' => $level, 'userid' => $userid]);
 
+        foreach (self::OWNED as $table => $column) {
+            $contextlist->add_from_sql("
+                SELECT ctx.id
+                  FROM {context} ctx
+                 WHERE ctx.contextlevel = :level
+                       AND EXISTS (SELECT 1 FROM {{$table}} o WHERE o.$column = :userid AND "
+                . self::without_context("o.$column") . ")
+            ", ['level' => CONTEXT_SYSTEM, 'userid' => $userid]);
+        }
+
         [$isplugins, $reportparams] = reportpersistents::is_plugins('r');
         $contextlist->add_from_sql("
             SELECT ctx.id
@@ -216,7 +266,8 @@ class provider implements
     }
 
     /**
-     * The users with data in a user context: the worker and every actor on the worker's rows.
+     * The users with data in a user context: the worker and every actor on the worker's rows. In the system context,
+     * the users whose own context is gone.
      *
      * @param userlist $userlist The list to fill.
      * @return void
@@ -224,6 +275,16 @@ class provider implements
     #[\Override]
     public static function get_users_in_context(userlist $userlist): void {
         $context = $userlist->get_context();
+        if ($context->contextlevel == CONTEXT_SYSTEM) {
+            foreach (self::OWNED as $table => $column) {
+                $userlist->add_from_sql(
+                    $column,
+                    "SELECT o.$column FROM {{$table}} o WHERE " . self::without_context("o.$column"),
+                    []
+                );
+            }
+            return;
+        }
         if ($context->contextlevel != CONTEXT_USER) {
             return;
         }
@@ -267,10 +328,10 @@ class provider implements
     public static function export_user_data(approved_contextlist $contextlist): void {
         $userid = (int) $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
-            if ($context->contextlevel != CONTEXT_USER) {
+            $subjectid = self::subject_of($context, $userid);
+            if ($subjectid === null) {
                 continue;
             }
-            $subjectid = (int) $context->instanceid;
             $own = $subjectid === $userid;
             static::export_details($context, $subjectid, $userid, $own);
             static::export_trail($context, $subjectid, $userid, $own);
@@ -303,7 +364,7 @@ class provider implements
     }
 
     /**
-     * Delete everything stored in a user context.
+     * Delete everything stored in a user context, or in the system context everything of the users who have none left.
      *
      * @param \context $context The context.
      * @return void
@@ -312,14 +373,20 @@ class provider implements
     public static function delete_data_for_all_users_in_context(\context $context): void {
         if ($context->contextlevel == CONTEXT_USER) {
             static::delete_worker((int) $context->instanceid);
+        } else if ($context->contextlevel == CONTEXT_SYSTEM) {
+            $userlist = new userlist($context, 'local_evidencehub');
+            static::get_users_in_context($userlist);
+            foreach ($userlist->get_userids() as $userid) {
+                static::delete_worker((int) $userid);
+            }
         }
     }
 
     /**
      * Delete the user's data in the approved contexts.
      *
-     * Only the user's own context is cleared; their actor columns in other workers' rows stay, the
-     * way core_competency treats usermodified.
+     * Only the user's own context is cleared, or their rows in the system once it is gone; their actor columns
+     * in other workers' rows stay, the way core_competency treats usermodified.
      *
      * @param approved_contextlist $contextlist The approved contexts.
      * @return void
@@ -328,7 +395,7 @@ class provider implements
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
         $userid = (int) $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
-            if ($context->contextlevel == CONTEXT_USER && (int) $context->instanceid === $userid) {
+            if (self::subject_of($context, $userid) === $userid) {
                 static::delete_worker($userid);
             }
         }
@@ -337,7 +404,8 @@ class provider implements
     /**
      * Delete the data of several users in one context.
      *
-     * Only the context's own user is cleared, as in {@see self::delete_data_for_user()}.
+     * Only the context's own user is cleared, as in {@see self::delete_data_for_user()}; in the system context, the
+     * users listed who have no context left.
      *
      * @param approved_userlist $userlist The approved users and their context.
      * @return void
@@ -345,16 +413,18 @@ class provider implements
     #[\Override]
     public static function delete_data_for_users(approved_userlist $userlist): void {
         $context = $userlist->get_context();
-        if ($context->contextlevel == CONTEXT_USER && in_array((int) $context->instanceid, $userlist->get_userids())) {
-            static::delete_worker((int) $context->instanceid);
+        foreach ($userlist->get_userids() as $userid) {
+            if (self::subject_of($context, (int) $userid) === (int) $userid) {
+                static::delete_worker((int) $userid);
+            }
         }
     }
 
     /**
      * Delete one user's stored filter values of the plugin's reports, in core's table.
      *
-     * The door of the privacy requests and of the account's deletion (after which the user context the finder reads
-     * is gone); the cut is {@see reportpersistents::is_plugins()}.
+     * The door of the privacy requests and of the account's deletion (after which the user context the finder of the
+     * filters reads is gone); the cut is {@see reportpersistents::is_plugins()}.
      *
      * @param int $userid The reader.
      * @return void

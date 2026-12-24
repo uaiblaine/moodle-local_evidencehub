@@ -67,6 +67,8 @@ final class get_readiness_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->setTimezone('UTC', 'UTC');
+        $this->mock_clock_with_frozen((new \DateTimeImmutable('2026-06-15 12:00', new \DateTimeZone('UTC')))->getTimestamp());
         set_config('enabled', 1, 'core_competency');
         // ID numbers are among the identity fields shown, to holders of moodle/site:viewuseridentity.
         set_config('showuseridentity', 'email,idnumber');
@@ -314,10 +316,9 @@ final class get_readiness_test extends \advanced_testcase {
 
         // The real readiness again: the sensitive competency met, still restricted to the first caller.
         global $DB;
-        $DB->set_field('local_evidencehub_status', 'status', status::STATUS_VALID, [
-            'userid' => $this->worker->id,
-            'competencyid' => $c1,
-        ]);
+        $pair = ['userid' => $this->worker->id, 'competencyid' => $c1];
+        $DB->set_field('local_evidencehub_status', 'status', status::STATUS_VALID, $pair);
+        $DB->set_field('local_evidencehub_status', 'effectiveexpiry', 20280101, $pair);
         $this->setUser($this->viewer(self::CALLER));
         $met = $this->data(['userid' => $this->worker->id]);
         $this->assertSame(status::EFFECTIVE_RESTRICTED, $met['competencies'][0]['status']);
@@ -428,5 +429,98 @@ final class get_readiness_test extends \advanced_testcase {
         $this->assertSame('competenciesarenotenabled', $this->refusal(['userid' => $this->worker->id]));
         set_config('enabled', 1, 'core_competency');
         $this->data(['userid' => $this->worker->id]);
+    }
+
+    /**
+     * A verified evidence of the worker for C1, its status worked out by the plugin.
+     *
+     * @param int $expiry The expiry, YYYYMMDD.
+     * @param string $type The shortname of its type.
+     * @return void
+     */
+    private function verified_until(int $expiry, string $type = 'nrcertificate'): void {
+        global $DB;
+        $this->setAdminUser();
+        $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_evidence([
+            'userid' => $this->worker->id,
+            'competencyid' => $this->competencyids[0],
+            'typeid' => $DB->get_field('local_evidencehub_type', 'id', ['shortname' => $type], MUST_EXIST),
+            'issuedate' => 20250101,
+            'expirydate' => $expiry,
+            'verifystatus' => \local_evidencehub\local\meta::VERIFY_VERIFIED,
+        ]);
+    }
+
+    /**
+     * From the midnight after its expiry a certificate no longer opens the gate, although no task has rewritten its
+     * status yet; on its last day it still does. The read writes nothing.
+     *
+     * @return void
+     */
+    public function test_an_expired_pair_is_not_ready_before_the_task_runs(): void {
+        global $DB;
+        $this->verified_until(20260615);
+        $caller = $this->viewer(self::CALLER);
+        $this->setUser($caller);
+        $data = $this->data(['userid' => $this->worker->id]);
+        $this->assertTrue($data['ready'], 'The last valid day.');
+        $this->assertSame(status::STATUS_CRITICAL, $data['competencies'][0]['status']);
+
+        $midnight = (new \DateTimeImmutable('2026-06-16 00:00', new \DateTimeZone('UTC')))->getTimestamp();
+        $this->mock_clock_with_frozen($midnight);
+        $data = $this->data(['userid' => $this->worker->id]);
+        $this->assertFalse($data['ready']);
+        $this->assertSame(
+            [status::STATUS_EXPIRED, '2026-06-15', true],
+            [$data['competencies'][0]['status'], $data['competencies'][0]['expiry'], $data['competencies'][0]['blocking']]
+        );
+        $this->assertSame($midnight, $data['computed']);
+        $stored = $DB->get_record('local_evidencehub_status', ['userid' => $this->worker->id], '*', MUST_EXIST);
+        $this->assertSame(status::STATUS_CRITICAL, (int) $stored->status, 'The service wrote the status.');
+    }
+
+    /**
+     * The pair moved on to today keeps its mask: decided by a sensitive evidence, it reads restricted and without a
+     * date to a caller without viewsensitive, while the verdict is the real one.
+     *
+     * @return void
+     */
+    public function test_a_sensitive_expired_pair_stays_restricted(): void {
+        $this->verified_until(20260614, 'aso');
+        global $DB;
+        // As the row stood on its last day.
+        $DB->set_field('local_evidencehub_status', 'status', status::STATUS_CRITICAL, ['userid' => $this->worker->id]);
+        $this->setUser($this->viewer(self::CALLER));
+        $data = $this->data(['userid' => $this->worker->id]);
+        $this->assertSame(status::EFFECTIVE_RESTRICTED, $data['competencies'][0]['status']);
+        $this->assertNull($data['competencies'][0]['expiry']);
+        $this->assertFalse($data['ready']);
+
+        $this->setUser($this->viewer(array_merge(self::CALLER, ['local/evidencehub:viewsensitive'])));
+        $data = $this->data(['userid' => $this->worker->id]);
+        $this->assertSame(status::STATUS_EXPIRED, $data['competencies'][0]['status']);
+        $this->assertSame('2026-06-14', $data['competencies'][0]['expiry']);
+    }
+
+    /**
+     * A template that requires no competency yet makes nobody ready; with a compliant one it does.
+     *
+     * @return void
+     */
+    public function test_an_empty_template_is_not_ready(): void {
+        $this->setAdminUser();
+        $empty = $this->template([]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_evidencehub');
+        $generator->create_template_plan(['userid' => $this->worker->id, 'templateid' => $empty]);
+        $this->setUser($this->viewer(self::CALLER));
+        $data = $this->data(['userid' => $this->worker->id, 'templateid' => $empty]);
+        $this->assertSame([false, null, []], [$data['ready'], $data['computed'], $data['competencies']]);
+
+        $this->getDataGenerator()->get_plugin_generator('core_competency')->create_template_competency([
+            'templateid' => $empty,
+            'competencyid' => $this->competencyids[0],
+        ]);
+        $this->status_row((int) $this->worker->id, $this->competencyids[0], status::STATUS_VALID, 20280101);
+        $this->assertTrue($this->data(['userid' => $this->worker->id, 'templateid' => $empty])['ready']);
     }
 }

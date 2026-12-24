@@ -27,6 +27,9 @@ use local_evidencehub\local\status_repository;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class evaluate_validity extends \core\task\scheduled_task {
+    /** @var int Seconds after which a run starts no further chunk; the next run, minutes later, takes the rest. */
+    private const int BUDGET = 5 * MINSECS;
+
     /**
      * The task's name.
      *
@@ -38,7 +41,9 @@ class evaluate_validity extends \core\task\scheduled_task {
     }
 
     /**
-     * Recompute one chunk of the due rows, oldest first; the next run takes the rest.
+     * Recompute the due rows, oldest first, a chunk at a time until none is due or the run's time is spent.
+     *
+     * A row that fails has its transition put off, so the loop ends.
      *
      * @return void
      */
@@ -48,7 +53,14 @@ class evaluate_validity extends \core\task\scheduled_task {
             mtrace('Competencies are not enabled.');
             return;
         }
-        $counts = status_repository::recompute_due(\core\di::get(\core\clock::class)->time());
+        $clock = \core\di::get(\core\clock::class);
+        $deadline = $clock->time() + self::BUDGET;
+        $counts = ['pairs' => 0, 'failed' => 0];
+        do {
+            $chunk = status_repository::recompute_due($clock->time());
+            $counts['pairs'] += $chunk['pairs'];
+            $counts['failed'] += $chunk['failed'];
+        } while ($chunk['pairs'] === status_repository::CHUNK && $clock->time() < $deadline);
         mtrace("Recomputed {$counts['pairs']} due validity statuses ({$counts['failed']} failed).");
     }
 }

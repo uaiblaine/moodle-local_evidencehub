@@ -1,1 +1,1 @@
-s/if \(\$linking \|\| \$record->grade !== null\) \{/if (\$linking) {/;
+s/if \(\$linked \|\| \$unlinked \|\| \$record->grade !== null\) \{/if (\$linked || \$unlinked) {/;

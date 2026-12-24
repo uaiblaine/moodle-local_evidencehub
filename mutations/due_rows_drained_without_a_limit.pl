@@ -1,0 +1,1 @@
+s/ && \$clock->time\(\) < \$deadline//;

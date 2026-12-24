@@ -47,14 +47,19 @@ final class observer {
      *
      * Idempotent: only a verified or rejected row resets, so the details::save() that follows
      * this plugin's own core update finds the row pending and writes no second reset. A reset asks the
-     * verifiers again ({@see alerts::request_verification()}).
+     * verifiers again ({@see alerts::request_verification()}). A reset that another writer of the row holds
+     * back is queued, and the recomputation with it ({@see details::apply_edit_rule_or_queue()}).
      *
      * @param \core\event\competency_user_evidence_updated $event The event.
      * @return void
      */
     public static function user_evidence_updated(\core\event\competency_user_evidence_updated $event): void {
         $meta = details::get((int) $event->objectid);
-        if ($meta !== null && details::apply_edit_rule($meta, (int) $event->userid)) {
+        $decided = $meta !== null && (int) $meta->verifystatus !== meta::VERIFY_PENDING;
+        if ($meta !== null && !details::apply_edit_rule_or_queue($meta, (int) $event->userid)) {
+            return;
+        }
+        if ($decided && (int) $meta->verifystatus === meta::VERIFY_PENDING) {
             alerts::request_verification((int) $meta->id);
         }
         status_repository::recompute_for_userevidence((int) $event->objectid);
@@ -90,14 +95,64 @@ final class observer {
         if (!$record || $record->desccomponent === 'local_evidencehub') {
             return;
         }
-        $linking = $record->desccomponent === 'core_competency' && in_array(
-            $record->descidentifier,
-            ['evidence_evidenceofpriorlearninglinked', 'evidence_evidenceofpriorlearningunlinked'],
-            true
-        );
-        if ($linking || $record->grade !== null) {
-            status_repository::recompute_or_queue((int) $event->relateduserid, (int) $event->other['competencyid']);
+        $userid = (int) $event->relateduserid;
+        $competencyid = (int) $event->other['competencyid'];
+        $core = $record->desccomponent === 'core_competency';
+        $linked = $core && $record->descidentifier === 'evidence_evidenceofpriorlearninglinked';
+        $unlinked = $core && $record->descidentifier === 'evidence_evidenceofpriorlearningunlinked';
+        if ($linked && self::linked($userid, $competencyid, (string) $record->url, (int) $event->userid)) {
+            return;
         }
+        if ($linked || $unlinked || $record->grade !== null) {
+            status_repository::recompute_or_queue($userid, $competencyid);
+        }
+    }
+
+    /**
+     * An evidence was linked to a competency: under a policy that requires verified evidence nobody has verified it
+     * for that competency yet.
+     *
+     * A decided evidence goes back to pending by the rule of an edit, unless whoever linked it may decide on it, and
+     * the other competencies it proves are recomputed with it, since the verification is the evidence's. The verifiers
+     * are asked, also about an evidence that was pending already: the request queued when its details were entered
+     * found no competency that needed one. A link that needs no verification changes nothing and asks nobody.
+     *
+     * @param int $userid The worker.
+     * @param int $competencyid The competency.
+     * @param string $url The link's address in core's history, which names the evidence.
+     * @param int $actorid Who linked it.
+     * @return bool Whether the pair's recomputation is taken care of: done with the evidence's others, or left to a
+     *     queued reset.
+     */
+    private static function linked(int $userid, int $competencyid, string $url, int $actorid): bool {
+        global $DB;
+        $frameworkid = $DB->get_field('competency', 'competencyframeworkid', ['id' => $competencyid]);
+        if ($frameworkid === false || !policy::resolve($competencyid, (int) $frameworkid)->requireverified) {
+            return false;
+        }
+        $sql = "SELECT uec.userevidenceid
+                  FROM {competency_userevidencecomp} uec
+                  JOIN {competency_userevidence} ue ON ue.id = uec.userevidenceid
+                 WHERE ue.userid = :userid AND uec.competencyid = :competencyid
+              ORDER BY uec.id DESC";
+        $candidates = array_map('intval', $DB->get_fieldset_sql($sql, ['userid' => $userid, 'competencyid' => $competencyid]));
+        // A site may resolve core's competency addresses its own way ({@see \core_competency\url}): when this one
+        // names no evidence of the pair, the newest link is the one just made.
+        $named = $url === '' ? 0 : (int) (new \moodle_url($url))->get_param('id');
+        $userevidenceid = in_array($named, $candidates, true) ? $named : (int) reset($candidates);
+        $meta = details::get($userevidenceid);
+        if ($meta === null) {
+            return false;
+        }
+        if (!details::apply_edit_rule_or_queue($meta, $actorid)) {
+            return true;
+        }
+        if ((int) $meta->verifystatus !== meta::VERIFY_PENDING) {
+            return false;
+        }
+        alerts::request_verification((int) $meta->id);
+        status_repository::recompute_for_userevidence($userevidenceid);
+        return true;
     }
 
     /**
@@ -186,8 +241,13 @@ final class observer {
     }
 
     /**
-     * A user was deleted: their statuses and their stored filter values of the plugin's reports go; the privacy finder
-     * reads their user context, which is gone by now.
+     * A user was deleted: their statuses, the details of their evidence and their stored filter values of the
+     * plugin's reports go.
+     *
+     * Core deletes the evidence itself without an event ({@see \core_competency\api::hook_user_deleted()}), so
+     * {@see self::user_evidence_deleted()} never runs for it. The trail and the dossiers stay, as records of what was
+     * decided and issued; a deletion request still reaches them after core's cleanup removed the user context
+     * ({@see provider::get_contexts_for_userid()}).
      *
      * @param \core\event\user_deleted $event The event.
      * @return void
@@ -195,6 +255,7 @@ final class observer {
     public static function user_deleted(\core\event\user_deleted $event): void {
         global $DB;
         $DB->delete_records(status_repository::TABLE, ['userid' => (int) $event->objectid]);
+        $DB->delete_records(details::TABLE, ['userid' => (int) $event->objectid]);
         hub_kpis::bump_generation();
         provider::delete_stored_filters((int) $event->objectid);
     }

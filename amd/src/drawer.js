@@ -45,7 +45,7 @@ const formArgs = (button, pair) => {
     const userid = parseInt(pair.dataset.userid, 10);
     switch (button.dataset.action) {
         case 'verify':
-            return {id: parseInt(button.dataset.id, 10)};
+            return {id: parseInt(button.dataset.id, 10), digest: button.dataset.digest};
         case 'recycle':
             return {
                 userid,

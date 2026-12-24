@@ -1,1 +1,1 @@
-s/if \(\$deciding !== null && details::is_restricted\(\$deciding, \$types\[\$deciding->typeid\] \?\? null\)\) \{/if (false) {/;
+s/if \(\$row !== null && \$row->issensitive && \$masked\) \{/if (false) {/;

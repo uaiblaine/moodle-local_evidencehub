@@ -86,7 +86,7 @@ version.php, db/access.php, db/install.php (seeds types), db/install.xml (7 tabl
                   db/uninstall.php (core's report persistents and stored filters, the plugin's preferences)
 db/hooks.php, db/events.php   tool_lp prompt (footer hook) and the local_dimensions pills
                   (competency_status_badges -> local/validity_badges); observers (classes/observer.php)
-db/tasks.php      evaluate_validity (hourly), reconcile_validity (weekly), cleanup_dossier_exports (daily),
+db/tasks.php      evaluate_validity (every 5 minutes, drains), reconcile_validity (weekly), cleanup_dossier_exports (daily),
                   send_weekly_digest (hourly; the round opens Monday 07:00)
 db/messages.php   dossierready, validitydue, validityexpired, verificationrequested, weeklydigest
 db/services.php   local_evidencehub_get_readiness (service disabled); report_rows, report_summary,
@@ -136,7 +136,8 @@ classes/event/    evidence_details_updated, evidence_verified, evidence_rejected
                   validity_policy_updated, dossier_exported, dossier_export_failed, dossier_revoked, hub_downloaded
 classes/task/     evaluate_validity, reconcile_validity, recompute_scope (ad hoc),
                   build_dossier_export (ad hoc, as the requester), cleanup_dossier_exports,
-                  send_weekly_digest, send_verification_request (ad hoc, one queued per evidence)
+                  send_weekly_digest, send_verification_request (ad hoc, one queued per evidence),
+                  reset_decision (ad hoc, a reset the row's lock held back)
 classes/privacy/  provider: worker rows in the worker's user context; actor columns kept; a reader's
                   stored report filters in the reader's user context
 tests/            local/, output/, external/, reportbuilder/, privacy/, form/, task/, observer_test,
@@ -152,7 +153,8 @@ tests/generator/  writes rows directly (create_status() stays direct for the tas
 
 5.3 only, one branch (`main`), numbered in the 5.3 namespace `20261005XX`. `db/upgrade.php` starts at
 2026100504 (the status row's `issensitive`), then 2026100507 (the export's `contextid`), 2026100519 (the old
-list's preference deleted) and 2026100524 (the export's sensitive flags, 1 on older rows); every later step ends
+list's preference deleted), 2026100524 (the export's sensitive flags, 1 on older rows) and 2026100529 (details whose
+core evidence is gone); every later step ends
 in a savepoint no higher than `version.php`.
 
 ## Owner decisions (2026-11-23)
@@ -178,6 +180,12 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
   time (`local\status::label(null)`), so the status table never holds a row per required pair.
 - **No table or column is named after a reserved word** of any supported database (`tests/schema_test.php`):
   `validate` and PostgreSQL accept `sensitive`, which only MySQL reserves, and the install fails on MariaDB alone.
+- **A decision carries the digest of what its verifier was shown** (`details::digests()`): the page and the drawer
+  print it beside the button, read before the content they show; `verify.php` (the form) never works it out, and
+  `decide()` compares it under the lock. A new surface that offers "Verify or reject" passes `data-digest`.
+- **A link made after the decision resets it, for every competency** (`observer::linked()`), when the new one's
+  policy requires verification and the actor may not decide; `may_decide()` is false in a "Log in as" session. A
+  reset that finds the `meta_<id>` lock held is queued (`task\reset_decision`), never lost.
 - **The evidence is core's**: create and update it through `core_competency\api`, never by writing
   `competency_userevidence`; core's privacy provider owns it and its files (notes).
 - **Row access always also needs core's `moodle/competency:userevidenceview` in the worker's user
@@ -186,6 +194,9 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
   statement took 0.5–0.8 s on MariaDB over 300k pairs; the two-step deferred join stays under 300 ms).
 - **The status row carries its deciding evidence's type flag** (`issensitive`, read instead of joining meta and
   type per pair): a change to a type's `issensitive` must recompute that type's pairs (notes).
+- **A reader that states one worker's verdict or date goes through `status_repository::as_of_now()`** (the service, the
+  dossier, the public page, the evidence page, the drawer, the pills): a due pair is worked out without a write. The
+  hub's SQL readers wait for `evaluate_validity`, which runs every five minutes and drains.
 - **The hub reads the effective status, never the stored one** (`hub_query::base_sql()`, the report's entities):
   restricted (-1) and missing (0) are computed per viewer; rows, filters, sort, figures and download all read it,
   worked out once in the innermost table, because each capability fragment's placeholders may appear once.
@@ -215,6 +226,8 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
   PDF's own strings (notes).
 - **Privacy:** deleting an actor (verifier, issuer, requester of others' dossiers) leaves their columns in other
   workers' rows, as core competencies do. A new user column goes into `get_metadata()`; `provider_test` checks it.
+  A deleted worker's trail, dossiers and exports are found in the **system** context once core removed the user
+  context (`provider::OWNED`); a new table with rows of one user joins that list.
 - **The status is recomputed, never patched**: every writer goes through `status_repository::recompute()`;
   observers only pick pairs, and skip its own core history entry, or each recomputation would start another (notes).
 - **A status change and its core log entry commit together**; `validity_status_changed` fires after the commit,

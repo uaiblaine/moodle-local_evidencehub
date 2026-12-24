@@ -26,6 +26,7 @@ use local_evidencehub\local\dossier;
 use local_evidencehub\local\meta;
 use local_evidencehub\local\plaintext;
 use local_evidencehub\local\status;
+use local_evidencehub\local\status_repository;
 
 /**
  * A worker's core evidence with its validity details, as the viewer may see them.
@@ -62,6 +63,8 @@ class evidence_page implements renderable, templatable {
         $canverify = details::can_verify($this->userid);
         $isverifier = has_capability('local/evidencehub:verify', $context);
 
+        // Before anything the page shows is read ({@see details::digests()}).
+        $digests = $canverify ? details::digests($this->userid) : [];
         $evidence = api::list_user_evidence($this->userid);
         $metas = [];
         if ($evidence) {
@@ -72,7 +75,7 @@ class evidence_page implements renderable, templatable {
             }
         }
         $types = $DB->get_records('local_evidencehub_type');
-        $competencies = $this->competencies($evidence, $types);
+        $competencies = $this->competencies($evidence);
 
         $items = [];
         foreach ($evidence as $ue) {
@@ -107,6 +110,7 @@ class evidence_page implements renderable, templatable {
             // Who may not read the details may neither change nor decide on them.
             $item['canedit'] = $canmanage && !$restricted;
             $item['canverify'] = $canverify && !$restricted;
+            $item['digest'] = $item['canverify'] ? ($digests[(int) $meta->id] ?? '') : '';
             if ($restricted) {
                 // The validity dates of a restricted evidence are its details too.
                 foreach (array_keys($item['competencies']) as $index) {
@@ -207,43 +211,42 @@ class evidence_page implements renderable, templatable {
      * item linked to the competency, so neither its date nor its state leaks through another item.
      *
      * @param array $evidence The worker's user_evidence objects.
-     * @param array $types The evidence types, by id.
      * @return array Core evidence id => list of [name, statuslabel, badgeclass, expiry].
      */
-    private function competencies(array $evidence, array $types): array {
+    private function competencies(array $evidence): array {
         global $DB;
         if (!$evidence) {
             return [];
         }
         $ids = array_map(fn(user_evidence $ue): int => (int) $ue->get('id'), $evidence);
         [$insql, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
-        $sql = "SELECT uec.id, uec.userevidenceid, c.shortname, f.contextid, s.status, s.effectiveexpiry,
-                       s.metaid, dm.typeid AS decidingtypeid
+        $sql = "SELECT uec.id, uec.userevidenceid, uec.competencyid, c.shortname, f.contextid, s.userid, s.status,
+                       s.effectiveexpiry, s.nexttransition,
+                       CASE WHEN s.issensitive = 1 OR dt.issensitive = 1 THEN 1 ELSE 0 END AS issensitive
                   FROM {competency_userevidencecomp} uec
                   JOIN {competency} c ON c.id = uec.competencyid
                   JOIN {competency_framework} f ON f.id = c.competencyframeworkid
              LEFT JOIN {local_evidencehub_status} s ON s.competencyid = uec.competencyid AND s.userid = :userid
              LEFT JOIN {" . details::TABLE . "} dm ON dm.id = s.metaid
+             LEFT JOIN {local_evidencehub_type} dt ON dt.id = dm.typeid
                  WHERE uec.userevidenceid $insql
               ORDER BY c.shortname, c.id";
+        $masked = !details::can_see_sensitive($this->userid);
         $linked = [];
         foreach ($DB->get_records_sql($sql, $params + ['userid' => $this->userid]) as $record) {
             // A competency's name belongs to its framework's context (system or a category).
             $context = \context::instance_by_id((int) $record->contextid);
             $pill = ['name' => plaintext::format($record->shortname, $context)];
-            $deciding = $record->decidingtypeid === null ? null : (object) [
-                'userid' => $this->userid,
-                'typeid' => (int) $record->decidingtypeid,
-            ];
-            if ($deciding !== null && details::is_restricted($deciding, $types[$deciding->typeid] ?? null)) {
+            $row = $record->status === null ? null : status_repository::as_of_now($record);
+            if ($row !== null && $row->issensitive && $masked) {
                 $pill += [
                     'statuslabel' => get_string('validityrestricted', 'local_evidencehub'),
                     'badgeclass' => status::badge_class(null),
                     'expiry' => null,
                 ];
             } else {
-                $state = $record->status === null ? null : (int) $record->status;
-                $expiry = $record->effectiveexpiry === null ? null : meta::iso_date((int) $record->effectiveexpiry);
+                $state = $row === null ? null : (int) $row->status;
+                $expiry = $row === null || $row->effectiveexpiry === null ? null : meta::iso_date((int) $row->effectiveexpiry);
                 $pill += [
                     'statuslabel' => status::label($state),
                     'badgeclass' => status::badge_class($state),

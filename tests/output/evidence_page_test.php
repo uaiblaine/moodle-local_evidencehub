@@ -73,7 +73,7 @@ final class evidence_page_test extends \advanced_testcase {
             'local/evidencehub:viewsensitive',
             'moodle/competency:userevidenceview',
         ]));
-        details::reject((int) $meta->id, 'Unreadable.');
+        details::reject((int) $meta->id, $this->seen((int) $meta->id), 'Unreadable.');
     }
 
     /**
@@ -347,5 +347,62 @@ final class evidence_page_test extends \advanced_testcase {
         $html = $OUTPUT->render_from_template('local_evidencehub/evidence_page', $page->export_for_template($OUTPUT));
         $this->assertStringContainsString('Safety &amp; Health &lt; 2', $html);
         $this->assertStringNotContainsString('&amp;amp;', $html);
+    }
+
+    /**
+     * A verifier's button carries the digest of what the page shows, and evidence_page.js hands it to the form; the
+     * owner, who never decides, gets none.
+     *
+     * @return void
+     */
+    public function test_the_verify_button_carries_the_digest(): void {
+        global $PAGE;
+        $this->setUser($this->worker);
+        $this->assertSame('', $this->export()['items'][$this->healthid]['digest']);
+        $this->setUser($this->user_with([
+            'local/evidencehub:verify',
+            'local/evidencehub:viewsensitive',
+            'moodle/competency:userevidenceview',
+        ]));
+        $item = $this->export()['items'][$this->healthid];
+        $digest = $this->seen($item['metaid']);
+        $this->assertSame(64, strlen($digest));
+        $this->assertSame($digest, $item['digest']);
+        $html = $PAGE->get_renderer('core')->render_from_template('local_evidencehub/evidence_item', $item);
+        $this->assertMatchesRegularExpression('~<button[^>]*data-action="verify"[^>]*data-digest="' . $digest . '"~', $html);
+        foreach (['evidence_page', 'drawer'] as $module) {
+            $this->assertStringContainsString(
+                'digest: button.dataset.digest',
+                file_get_contents(__DIR__ . "/../../amd/src/$module.js"),
+                "$module.js opens the form without saying what was shown."
+            );
+        }
+    }
+
+    /**
+     * The status of a linked competency is of today: past its expiry it reads expired before the task rewrites it.
+     *
+     * @return void
+     */
+    public function test_a_competencys_status_is_of_today(): void {
+        global $DB;
+        $this->setAdminUser();
+        $this->setTimezone('UTC', 'UTC');
+        $at = fn(string $day): int => (new \DateTimeImmutable($day, new \DateTimeZone('UTC')))->getTimestamp();
+        $this->mock_clock_with_frozen($at('2026-06-15'));
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $competency = $generator->create_competency(['competencyframeworkid' => $generator->create_framework()->get('id')]);
+        $meta = $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_evidence([
+            'userid' => $this->worker->id,
+            'competencyid' => $competency->get('id'),
+            'issuedate' => 20250101,
+            'expirydate' => 20260615,
+        ]);
+        $label = fn(): string => $this->export()['items'][(int) $meta->userevidenceid]['competencies'][0]['statuslabel'];
+        $this->assertSame(status::label(status::STATUS_CRITICAL), $label());
+        $this->mock_clock_with_frozen($at('2026-06-16'));
+        $this->assertSame(status::label(status::STATUS_EXPIRED), $label());
+        $stored = (int) $DB->get_field('local_evidencehub_status', 'status', ['userid' => $this->worker->id]);
+        $this->assertSame(status::STATUS_CRITICAL, $stored, 'Viewing the page wrote the status.');
     }
 }

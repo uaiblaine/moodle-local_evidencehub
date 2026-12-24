@@ -1,1 +1,3 @@
-s/if \(\$context->contextlevel == CONTEXT_USER && in_array\(\(int\) \$context->instanceid, \$userlist->get_userids\(\)\)\) \{/if (\$context->contextlevel == CONTEXT_USER) {/;
+s/if \(self::subject_of\(\$context, \(int\) \$userid\) === \(int\) \$userid\) \{
+                static::delete_worker\(\(int\) \$userid\);/if (self::subject_of(\$context, (int) \$userid) !== null) {
+                static::delete_worker((int) \$context->instanceid);/;

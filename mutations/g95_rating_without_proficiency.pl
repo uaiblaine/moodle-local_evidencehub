@@ -1,1 +1,1 @@
-s/if \(\$proficient && \$usercompetency->ratedat !== null\) \{/if (\$usercompetency && \$usercompetency->ratedat !== null) {/;
+s/\$ratedat = \$proficient \? self::rated_at\(/\$ratedat = \$usercompetency ? self::rated_at(/;

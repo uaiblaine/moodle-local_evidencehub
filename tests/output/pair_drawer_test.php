@@ -686,4 +686,44 @@ final class pair_drawer_test extends \advanced_testcase {
         $this->assertStringContainsString('Smith &amp; Sons', $html);
         $this->assertStringNotContainsString('&amp;amp;', $html);
     }
+
+    /**
+     * Each evidence the viewer may decide on carries the digest of what the drawer shows, on its button; the viewer
+     * who may not decide gets none.
+     *
+     * @return void
+     */
+    public function test_the_verify_button_carries_the_digest(): void {
+        global $DB;
+        $evidence = $this->linked([], 'Recycling 2025');
+        $this->recompute();
+        $this->setUser($this->viewer(self::READER));
+        $this->assertSame('', $this->export()['byid'][$evidence->userevidenceid]['digest']);
+
+        $this->setUser($this->viewer(array_merge(self::READER, ['local/evidencehub:verify'])));
+        $data = $this->export();
+        $digest = \local_evidencehub\local\details::digest(
+            $DB->get_record('local_evidencehub_meta', ['id' => $evidence->metaid], '*', MUST_EXIST)
+        );
+        $this->assertSame(64, strlen($digest));
+        $this->assertSame($digest, $data['byid'][$evidence->userevidenceid]['digest']);
+        $this->assertMatchesRegularExpression(
+            '~<button[^>]*data-action="verify"[^>]*data-digest="' . $digest . '"~',
+            $this->render($data)
+        );
+    }
+
+    /**
+     * The drawer states the pair as of today: past its expiry it reads expired before the task rewrites the status.
+     *
+     * @return void
+     */
+    public function test_the_status_is_of_today(): void {
+        $this->linked(['issuedate' => 20250101, 'expirydate' => 20260615], 'Recycling 2025');
+        $this->recompute();
+        $this->setUser($this->viewer(self::READER));
+        $this->assertSame(status::STATUS_CRITICAL, $this->export()['status']['code']);
+        $this->mock_clock_with_frozen((new \DateTimeImmutable('2026-06-16', new \DateTimeZone('UTC')))->getTimestamp());
+        $this->assertSame(status::STATUS_EXPIRED, $this->export()['status']['code']);
+    }
 }

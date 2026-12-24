@@ -23,6 +23,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use core\exception\invalid_parameter_exception;
+use local_evidencehub\local\details;
 use local_evidencehub\local\dossier;
 use local_evidencehub\local\dossier_config;
 use local_evidencehub\local\hub_access;
@@ -168,7 +169,8 @@ final class get_readiness extends external_api {
     private static function readiness(hub_filter $filter, \context $context, int $workerid): array {
         global $DB;
         [$basesql, $params] = hub_query::base_sql($filter, hub_scope::for_user(), $context);
-        $sql = "SELECT b.competencyid, b.estatus, b.eexpiry, c.idnumber, s.status, s.timemodified
+        $sql = "SELECT b.competencyid, b.userid, b.estatus, b.eexpiry, c.idnumber, s.status, s.effectiveexpiry,
+                       s.nexttransition, s.timemodified
                   FROM ($basesql) b
                   JOIN {competency} c ON c.id = b.competencyid
              LEFT JOIN {" . status_repository::TABLE . "} s ON s.userid = b.userid AND s.competencyid = b.competencyid
@@ -179,12 +181,16 @@ final class get_readiness extends external_api {
             $pairs[(int) $record->competencyid] = $record;
         }
         $rs->close();
+        foreach ($pairs as $pair) {
+            self::bring_up_to_date($pair, $workerid);
+        }
 
         $computed = null;
         $real = [];
         $shown = [];
         $competencies = [];
-        foreach (hub_matrix::columns($filter) as $column) {
+        $columns = hub_matrix::columns($filter);
+        foreach ($columns as $column) {
             $pair = $pairs[$column->id] ?? null;
             $code = $pair === null ? status::EFFECTIVE_MISSING : (int) $pair->estatus;
             $realcode = ($pair === null || $pair->status === null) ? status::EFFECTIVE_MISSING : (int) $pair->status;
@@ -208,12 +214,39 @@ final class get_readiness extends external_api {
             ];
         }
         return [
-            'ready' => dossier::readiness(
+            // A template with no competency yet states nothing to be ready for: a gate must not open on it.
+            'ready' => $columns && dossier::readiness(
                 dossier_config::readiness_basis() === dossier_config::READINESS_SHOWN ? $shown : $real
             ) !== dossier::READINESS_NOTREADY,
             'computed' => $computed,
             'competencies' => $competencies,
         ];
+    }
+
+    /**
+     * Move a pair whose own transition is due on to what it is now, masked for the caller as the base set masks it.
+     *
+     * @param \stdClass $pair The pair read by {@see self::readiness()}; changed in place.
+     * @param int $workerid The worker.
+     * @return void
+     */
+    private static function bring_up_to_date(\stdClass $pair, int $workerid): void {
+        if ($pair->status === null) {
+            return;
+        }
+        $now = status_repository::as_of_now($pair);
+        if ($now === $pair) {
+            return;
+        }
+        $pair->status = $now?->status;
+        $pair->timemodified = $now?->timemodified;
+        if ($now !== null && $now->issensitive && !details::can_see_sensitive($workerid)) {
+            $pair->estatus = status::EFFECTIVE_RESTRICTED;
+            $pair->eexpiry = 0;
+            return;
+        }
+        $pair->estatus = $now === null ? status::EFFECTIVE_MISSING : $now->status;
+        $pair->eexpiry = $now === null ? 0 : ($now->effectiveexpiry ?? hub_query::NO_EXPIRY);
     }
 
     /**
@@ -225,8 +258,9 @@ final class get_readiness extends external_api {
         return new external_single_structure([
             'ready' => new external_value(
                 PARAM_BOOL,
-                'Whether the worker is ready: no competency under a regulatory policy is unmet. The site setting '
-                    . 'readinessbasis decides whether that counts the worker\'s real statuses or only those the caller sees'
+                'Whether the worker is ready: the template requires a competency and none under a regulatory policy is '
+                    . 'unmet. The site setting readinessbasis decides whether that counts the worker\'s real statuses or '
+                    . 'only those the caller sees'
             ),
             'computed' => new external_value(
                 PARAM_INT,

@@ -17,6 +17,7 @@
 namespace local_evidencehub\local;
 
 use core_competency\api;
+use core_competency\competency;
 use core_competency\evidence;
 use local_evidencehub\event\validity_status_changed;
 use local_evidencehub\task\recompute_scope;
@@ -197,7 +198,39 @@ final class status_repository {
     }
 
     /**
+     * A stored status as it stands now: the row itself, or, when its own transition is due and no task has reached it
+     * yet, a copy worked out again without writing anything.
+     *
+     * For the readers of one worker's statuses that state a verdict or a date (the readiness service, a dossier, its
+     * verification page, the worker's pages): a stored "compliant" is wrong from the midnight after its expiry until
+     * {@see self::recompute_due()} rewrites it. The readers of a whole template's pairs, in SQL, wait for the task.
+     *
+     * A covering status past its expiry is due whatever its transition says: a recomputation that failed put the
+     * transition off. A row that is not due costs no query.
+     *
+     * @param \stdClass $row A status row: userid, competencyid, status, effectiveexpiry and nexttransition are read.
+     * @return \stdClass|null The row, or its copy with status, metaid, effectiveexpiry, evidencecount, issensitive,
+     *     nexttransition and timemodified as of now; null when nothing proves the competency any more.
+     */
+    public static function as_of_now(\stdClass $row): ?\stdClass {
+        $now = \core\di::get(\core\clock::class)->time();
+        $covering = in_array((int) $row->status, [status::STATUS_VALID, status::STATUS_DUE, status::STATUS_CRITICAL], true);
+        $lapsed = $covering && $row->effectiveexpiry !== null && (int) $row->effectiveexpiry < self::site_day($now);
+        $due = $row->nexttransition !== null && (int) $row->nexttransition <= $now;
+        if (!$due && !$lapsed) {
+            return $row;
+        }
+        [, $result] = self::compute((int) $row->userid, (int) $row->competencyid, $now);
+        if ($result === null || $result->status === null) {
+            return null;
+        }
+        return (object) (self::columns($result, $now) + (array) $row);
+    }
+
+    /**
      * Recompute the rows whose status changes by itself by now, oldest first, at most one chunk.
+     *
+     * The task calls it until nothing is due ({@see \local_evidencehub\task\evaluate_validity}).
      *
      * A row that fails counts toward the chunk and has its transition put off by an hour, so rows
      * that keep failing never fill every run's chunk and starve the others.
@@ -327,14 +360,7 @@ final class status_repository {
         $now = \core\di::get(\core\clock::class)->time();
         $existing = $DB->get_record(self::TABLE, ['userid' => $userid, 'competencyid' => $competencyid]);
         $from = $existing ? (int) $existing->status : null;
-        $frameworkid = $DB->get_field('competency', 'competencyframeworkid', ['id' => $competencyid]);
-        $policy = null;
-        $result = null;
-        if ($frameworkid !== false) {
-            $policy = policy::resolve($competencyid, (int) $frameworkid);
-            [$candidates, $proficient] = self::candidates($userid, $competencyid, $policy);
-            $result = validity_calculator::calculate($candidates, $policy, self::site_day($now), $proficient);
-        }
+        [$policy, $result] = self::compute($userid, $competencyid, $now);
         if ($result === null || $result->status === null) {
             if ($existing) {
                 $DB->delete_records(self::TABLE, ['id' => $existing->id]);
@@ -342,17 +368,7 @@ final class status_repository {
             return [null, null, $from, $existing !== false, $existing !== false];
         }
 
-        $row = (object) [
-            'userid' => $userid,
-            'competencyid' => $competencyid,
-            'status' => $result->status,
-            'metaid' => $result->metaid,
-            'effectiveexpiry' => $result->effectiveexpiry,
-            'evidencecount' => $result->evidencecount,
-            'issensitive' => self::deciding_is_sensitive($result->metaid),
-            'nexttransition' => $result->nexttransition === null ? null : self::site_midnight($result->nexttransition),
-            'timemodified' => $now,
-        ];
+        $row = (object) (['userid' => $userid, 'competencyid' => $competencyid] + self::columns($result, $now));
         $changed = $from !== $result->status;
         // A new row is always a change ($from is null), so issensitive is read only from a stored row.
         $counted = $changed || (int) $existing->issensitive !== $row->issensitive;
@@ -380,6 +396,44 @@ final class status_repository {
             self::log($row, $policy, $result);
         }
         return [$result, $row, $from, $counted, $reportchanged];
+    }
+
+    /**
+     * Work out the validity of one pair from what is stored now, writing nothing.
+     *
+     * @param int $userid The worker.
+     * @param int $competencyid The competency.
+     * @param int $now The current time.
+     * @return array [the effective policy or null, validity or null]; both null when the competency is gone.
+     */
+    private static function compute(int $userid, int $competencyid, int $now): array {
+        global $DB;
+        $frameworkid = $DB->get_field('competency', 'competencyframeworkid', ['id' => $competencyid]);
+        if ($frameworkid === false) {
+            return [null, null];
+        }
+        $policy = policy::resolve($competencyid, (int) $frameworkid);
+        [$candidates, $proficient] = self::candidates($userid, $competencyid, $policy);
+        return [$policy, validity_calculator::calculate($candidates, $policy, self::site_day($now), $proficient)];
+    }
+
+    /**
+     * The columns of the status row that a result decides.
+     *
+     * @param validity $result The result, with a status.
+     * @param int $now The current time.
+     * @return array Column => value.
+     */
+    private static function columns(validity $result, int $now): array {
+        return [
+            'status' => $result->status,
+            'metaid' => $result->metaid,
+            'effectiveexpiry' => $result->effectiveexpiry,
+            'evidencecount' => $result->evidencecount,
+            'issensitive' => self::deciding_is_sensitive($result->metaid),
+            'nexttransition' => $result->nexttransition === null ? null : self::site_midnight($result->nexttransition),
+            'timemodified' => $now,
+        ];
     }
 
     /**
@@ -447,7 +501,7 @@ final class status_repository {
 
     /**
      * The candidates of one pair under its policy: every linked evidence and, when the policy
-     * counts ratings and the user competency is proficient, its latest rating.
+     * counts ratings and the user competency is proficient, its latest proficient rating.
      *
      * @param int $userid The worker.
      * @param int $competencyid The competency.
@@ -477,17 +531,16 @@ final class status_repository {
             );
         }
 
-        $sql = "SELECT uc.id, uc.proficiency,
-                       (SELECT MAX(e.timecreated)
-                          FROM {" . evidence::TABLE . "} e
-                         WHERE e.usercompetencyid = uc.id AND e.grade IS NOT NULL) AS ratedat
-                  FROM {competency_usercomp} uc
-                 WHERE uc.userid = :userid AND uc.competencyid = :competencyid";
-        $usercompetency = $DB->get_record_sql($sql, ['userid' => $userid, 'competencyid' => $competencyid]);
+        $usercompetency = $DB->get_record(
+            'competency_usercomp',
+            ['userid' => $userid, 'competencyid' => $competencyid],
+            'id, grade, proficiency'
+        );
         $proficient = $usercompetency && !empty($usercompetency->proficiency);
+        $ratedat = $proficient ? self::rated_at($usercompetency, $competencyid) : null;
         // The calculator decides which kinds count it: a regulatory policy never does.
-        if ($proficient && $usercompetency->ratedat !== null) {
-            $issue = self::site_day((int) $usercompetency->ratedat);
+        if ($ratedat !== null) {
+            $issue = self::site_day($ratedat);
             $months = (int) $policy->cyclemonths;
             $candidates[] = new candidate(
                 source: candidate::SOURCE_RATING,
@@ -500,6 +553,38 @@ final class status_repository {
             );
         }
         return [$candidates, $proficient];
+    }
+
+    /**
+     * When a proficient user competency was last given a proficient rating.
+     *
+     * A rating in the history is not always the one in force: a course that does not push its ratings to the plans
+     * leaves the user competency as it was and still writes its row, so a "not competent" given there must not renew
+     * an older proficient rating. Only a grade that the competency's scale counts as proficient dates the rating, or
+     * the grade in force itself, whatever the scale says of it today.
+     *
+     * @param \stdClass $usercompetency The user competency: id and grade are read.
+     * @param int $competencyid The competency.
+     * @return int|null The time, or null when its history holds no such rating.
+     */
+    private static function rated_at(\stdClass $usercompetency, int $competencyid): ?int {
+        global $DB;
+        $latest = $DB->get_records_sql_menu(
+            "SELECT e.grade, MAX(e.timecreated) AS ratedat
+               FROM {" . evidence::TABLE . "} e
+              WHERE e.usercompetencyid = :usercompetencyid AND e.grade IS NOT NULL
+           GROUP BY e.grade",
+            ['usercompetencyid' => $usercompetency->id]
+        );
+        $competency = $latest ? new competency($competencyid) : null;
+        $times = [];
+        foreach ($latest as $grade => $time) {
+            $inforce = $usercompetency->grade !== null && (int) $usercompetency->grade === (int) $grade;
+            if ($inforce || $competency->get_proficiency_of_grade((int) $grade)) {
+                $times[] = (int) $time;
+            }
+        }
+        return $times ? max($times) : null;
     }
 
     /**

@@ -148,7 +148,7 @@ class verify_page implements renderable, templatable {
             return [];
         }
         [$insql, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'vfc');
-        $sql = "SELECT s.id, s.competencyid, s.status,
+        $sql = "SELECT s.id, s.userid, s.competencyid, s.status, s.effectiveexpiry, s.nexttransition,
                        CASE WHEN s.issensitive = 1 OR t.issensitive = 1 THEN 1 ELSE 0 END AS issensitive
                   FROM {" . status_repository::TABLE . "} s
              LEFT JOIN {" . details::TABLE . "} m ON m.id = s.metaid
@@ -157,6 +157,10 @@ class verify_page implements renderable, templatable {
         $rows = $DB->get_records_sql($sql, $params + ['userid' => $userid]);
         $current = [];
         foreach ($rows as $row) {
+            $row = status_repository::as_of_now($row);
+            if ($row === null) {
+                continue;
+            }
             $current[(int) $row->competencyid] = (int) $row->issensitive === 1 ? status::EFFECTIVE_RESTRICTED : (int) $row->status;
         }
         return $current;

@@ -145,14 +145,24 @@ manage the evidence sees a prompt linking to the evidence page while some eviden
 details.
 
 **Nobody verifies their own evidence.** The owner of an evidence can never verify or reject it,
-whatever their capabilities.
+whatever their capabilities. Nor can anybody inside a "Log in as" session: the decision would be recorded as
+that of the account's holder, who never took it.
+
+**A decision is about what the verifier was shown.** When the details, the core evidence, its files or its
+linked competencies changed after the page or the drawer showed them, "Verify or reject" is refused and asks the
+verifier to reload and review the evidence again.
 
 **An edit sends a decision back to pending.** When the details or the core evidence of a verified
 or rejected evidence change (in this plugin's form or in tool_lp), the evidence returns to
 "Awaiting verification", unless the change came from someone who may decide on it: a holder of
 `local/evidencehub:verify` who is not the owner, reads the evidence, and, for a sensitive type (the type the
-change saves, when it changes the type), holds `local/evidencehub:viewsensitive`. Every entry, change, decision and reset is written to the audit trail.
+change saves, when it changes the type), holds `local/evidencehub:viewsensitive`. An edit made inside "Log in as"
+never keeps a decision. Every entry, change, decision and reset is written to the audit trail.
 
+**So does a link made after the decision.** Linking a decided evidence to one more competency whose policy
+requires verified evidence sends it back to pending by the same rule, because nobody verified it for that
+competency; the competencies it already proved wait for the new verification with it. A link to a competency that
+does not require verification, and an unlink, change nothing.
 
 **Validity.** For each (worker, competency) pair the plugin works out a status from the evidence
 linked to the competency in tool_lp and from the competency's validity policy, and keeps it in
@@ -182,7 +192,9 @@ frameworks of their categories. Without a policy, a competency is technical with
   strict and an expired competency blocks the worker), *technical* (evidence or the latest
   proficient rating counts, with optional grace days after expiry and optionally only while the
   competency is rated proficient) or *behavioural* (only the latest proficient rating counts, for
-  the number of months the policy sets; 0 means it never expires);
+  the number of months the policy sets; 0 means it never expires). A rating given in a course dates the
+  competency only when it is proficient: a failing one in a course that does not push its ratings to the learning
+  plans leaves the older proficient rating, and its date, in force;
 - whether only verified evidence counts, the minimum hours an evidence must state, the two alert
   windows, and what happens on expiry: the expiry is always written into the competency's history,
   and the *review* choice also asks core competencies for a review. The plugin never changes a
@@ -195,7 +207,9 @@ category manager never sees the "Validity policies" entry: they open
 `/local/evidencehub/policies.php` directly, which lists the frameworks of their categories.
 
 On the evidence page, a competency whose validity is decided by an evidence of a sensitive type
-shows only "Restricted", on every evidence linked to it, to a viewer who may not see that evidence.
+shows only "Restricted", on every evidence linked to it, to a viewer who may not see that evidence. While no
+evidence counts for the competency yet, nothing decides it: it reads "Pending, awaiting verification" to every
+reader of the worker's evidence, also when the evidence that does not count is of a sensitive type.
 
 **The evidence hub** (`/local/evidencehub/index.php`) shows, for one learning plan template, every
 (worker, competency) pair of the workers with an active plan from it: the status, the last valid
@@ -396,9 +410,11 @@ already flagged sensitive.
 
 **Tasks.**
 
-- *Evaluate validity transitions* (`\local_evidencehub\task\evaluate_validity`, hourly): recomputes
-  the statuses whose next transition (an alert window, the expiry, a renewal starting) has come,
-  500 per run, oldest first.
+- *Evaluate validity transitions* (`\local_evidencehub\task\evaluate_validity`, every five minutes): recomputes
+  the statuses whose next transition (an alert window, the expiry, a renewal starting) has come, oldest first,
+  until none is due or the run has taken five minutes. Until it reaches a pair, the hub's list, its matrix, the
+  custom reports and the digest show the status stored; the readiness web service, a dossier, the verification page,
+  the evidence page, the drawer and the pills work a due pair out again when they read it.
 - *Reconcile validity statuses* (`\local_evidencehub\task\reconcile_validity`, weekly on Sunday
   night): recomputes every pair that has a linked evidence, a status or a proficient rating that
   counts, healing whatever a missed event left behind.
@@ -412,7 +428,10 @@ already flagged sensitive.
   opens each Monday at 07:00 in the site's timezone and sends each mentor one digest, at most 200 mentors
   per run, so a large site spreads the round over the following runs.
 - *Send verification requests* (`\local_evidencehub\task\send_verification_request`, ad hoc): asks the
-  verifiers once an evidence's details entered the pending state.
+  verifiers once an evidence's details entered the pending state, or a pending evidence was linked to a
+  competency that requires verification.
+- *Send a decision back to pending after a change* (`\local_evidencehub\task\reset_decision`, ad hoc): only when
+  the details were locked by another writer at the moment of the change.
 
 **Alerts.** Four notifications, each configurable under Site administration > General > Messaging >
 Notification settings, composed in the recipient's language and never sent to a deleted, suspended or
@@ -424,7 +443,8 @@ unconfirmed user:
   the worker, when a pair's status enters *Expired*.
 - "Evidence awaiting your verification" (`messageprovider:verificationrequested`, popup; email off by
   default): when an evidence's details enter the pending state (entered, changed, or sent back to pending
-  by the owner's edit) and one of its competencies has a policy that requires verified evidence. It goes
+  by the owner's edit) and one of its competencies has a policy that requires verified evidence, and when a
+  pending evidence is linked to such a competency afterwards. It goes
   to the holders of `local/evidencehub:verify` who also read the worker's evidence, through a role
   assigned **in the worker's user context**; never to the worker; for an evidence of a sensitive type only
   to those who also hold `local/evidencehub:viewsensitive` there.
@@ -442,7 +462,7 @@ worker. Sites that verify centrally use the hub's lists and drawer instead.
 
 **Web service.** `local_evidencehub_get_readiness` (read, not available to AJAX) answers a gate system:
 for a learning plan template (`templateid`) and exactly one of a worker's `userid` or `useridnumber`
-(the user's ID number), it returns `ready` (no competency under a regulatory policy is unmet),
+(the user's ID number), it returns `ready` (the template requires a competency, and none under a regulatory policy is unmet),
 `computed` (when the latest status read was computed) and, for each competency of the template, its
 `id`, `shortname`, `idnumber`, `status` (the effective code for the caller: -1 restricted, 0 missing,
 1 awaiting verification, 2 compliant, 3 due, 4 due and critical, 5 expired), `expiry` (YYYY-MM-DD) and
@@ -530,7 +550,8 @@ Capabilities
   verification page. A visitor who is not logged in is checked as the guest role.
 - `local/evidencehub:receivealerts` (user; no archetype): together with
   `moodle/competency:userevidenceview`, both through roles assigned in a worker's user context, receive
-  the weekly digest about that worker.
+  the weekly digest about that worker. It declares the personal data risk, so a role that may only override safe
+  capabilities cannot grant it.
 
 The user-context capabilities follow core competencies: a role assigned in a worker's user
 context, typically through `tool_cohortroles`, reaches that worker.
@@ -543,7 +564,7 @@ Data stored
   authenticity code are required, whether the type is sensitive). Configuration, no personal data.
 - `local_evidencehub_meta`: the details of one core evidence of prior learning: type, issue date,
   expiry date or "never expires", issuer, authenticity code, hours, and its verification (state,
-  who verified, when, note). Kept while the evidence exists.
+  who verified, when, note). Kept while the evidence exists; deleted with it, also when the account is deleted.
 - `local_evidencehub_policy`: the validity policy of a framework or competency (kind, whether only
   verified evidence counts, minimum hours, alert windows, grace days, cycle). Configuration, no
   personal data.
@@ -551,13 +572,14 @@ Data stored
   deciding evidence and whether its type is sensitive, effective expiry, when it next changes. Recomputed from the details; removed
   with the competency, the user, or when nothing proves the competency any more.
 - `local_evidencehub_audit`: an append-only trail of what happened to each evidence's details, who
-  acted and their note. Kept beyond the log store's lifetime, because compliance audits ask for it.
+  acted and their note. Kept beyond the log store's lifetime, because compliance audits ask for it; it
+  stays when the account is deleted, until a deletion request for the worker.
 - `local_evidencehub_dossier`: each readiness dossier issued about a worker: its verification code,
   the plan template, who issued it, a snapshot of what it states (the masked name, the template, the
   issue date, each competency's status and expiry, the readiness as the worker's real one and as the page shows
   it: no identifier, full name or file),
   the SHA-256 of its PDF, and whether and when it was revoked. Kept for good, because it backs the
-  verification page; deleted with the worker's data.
+  verification page, also after the worker's account is deleted; deleted by a deletion request for the worker.
 - `local_evidencehub_export`: each dossier export request: who asked, in which hub context, for which
   template, how many workers, its state, when its ZIP expires, and whether the ZIP holds the details or the files
   of sensitive evidence. The ZIP of an export prepared in the background is a
@@ -583,7 +605,8 @@ dossier issuer) also finds the rows they acted on in each worker's context, and 
 export requests, without the ZIPs kept for them (those hold other workers' dossiers, which only the download serves,
 after checking the requester's reading of every one). A deletion request for a worker deletes every row about that
 worker and their export requests (the dossiers of those exports describe other workers and stay), and the ZIPs other
-requesters prepared with a dossier about that worker, whose exports then read expired. As in core
+requesters prepared with a dossier about that worker, whose exports then read expired. When the worker's account was deleted first, Moodle removes the user context within the hour; the trail, the dossiers
+and the export requests that remain are then exported and deleted in the system context. As in core
 competencies, deleting an actor leaves the workers' rows, including the column naming the actor.
 The evidence and its files are core's and follow core's privacy provider.
 The alerts and digests are core notifications, exported and deleted by core's messaging privacy provider.

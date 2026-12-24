@@ -54,6 +54,9 @@ class verify extends \core_form\dynamic_form {
         $mform = $this->_form;
         $mform->addElement('hidden', 'id');
         $mform->setType('id', PARAM_INT);
+        // What the page showed beside the button, never worked out here: this form does not show the evidence.
+        $mform->addElement('hidden', 'digest');
+        $mform->setType('digest', PARAM_ALPHANUM);
 
         $choices = [];
         foreach ([meta::VERIFY_VERIFIED => 'decisionverify', meta::VERIFY_REJECTED => 'decisionreject'] as $value => $stringid) {
@@ -84,6 +87,8 @@ class verify extends \core_form\dynamic_form {
             $errors['decisiongroup'] = get_string($stringid, 'local_evidencehub');
         } else if ($decision === meta::VERIFY_REJECTED && trim((string) ($data['note'] ?? '')) === '') {
             $errors['note'] = get_string('rejectneedsnote', 'local_evidencehub');
+        } else if (!details::is_current($this->get_meta(), (string) ($data['digest'] ?? ''))) {
+            $errors['decisiongroup'] = get_string('errorevidencechanged', 'local_evidencehub');
         }
         return $errors;
     }
@@ -103,8 +108,8 @@ class verify extends \core_form\dynamic_form {
      *
      * @return void
      * @throws \required_capability_exception Without local/evidencehub:verify or the right to read the evidence.
-     * @throws \moodle_exception With competencies disabled, on the user's own evidence, or details restricted for the
-     *     user.
+     * @throws \moodle_exception With competencies disabled, on the user's own evidence, in a borrowed session, or on
+     *     details restricted for the user.
      */
     #[\Override]
     protected function check_access_for_dynamic_submission(): void {
@@ -118,6 +123,9 @@ class verify extends \core_form\dynamic_form {
         }
         if ($ownerid === (int) $USER->id) {
             throw new \moodle_exception('cannotverifyown', 'local_evidencehub');
+        }
+        if (details::in_borrowed_session((int) $USER->id)) {
+            throw new \moodle_exception('cannotverifyloggedinas', 'local_evidencehub');
         }
         if (details::is_restricted($this->get_meta())) {
             throw new \moodle_exception('errorrestricted', 'local_evidencehub');
@@ -134,15 +142,15 @@ class verify extends \core_form\dynamic_form {
         $data = $this->get_data();
         $id = (int) $this->get_meta()->id;
         if ((int) $data->decision === meta::VERIFY_REJECTED) {
-            details::reject($id, (string) $data->note);
+            details::reject($id, (string) $data->digest, (string) $data->note);
         } else {
-            details::verify($id, (string) $data->note);
+            details::verify($id, (string) $data->digest, (string) $data->note);
         }
         return $id;
     }
 
     /**
-     * Start from the current decision's opposite, with no note.
+     * Start from the current decision's opposite, with no note, and carry the digest the page gave.
      *
      * @return void
      */
@@ -150,7 +158,11 @@ class verify extends \core_form\dynamic_form {
     public function set_data_for_dynamic_submission(): void {
         $meta = $this->get_meta();
         $decision = (int) $meta->verifystatus === meta::VERIFY_VERIFIED ? meta::VERIFY_REJECTED : meta::VERIFY_VERIFIED;
-        $this->set_data(['id' => (int) $meta->id, 'decision' => $decision]);
+        $this->set_data([
+            'id' => (int) $meta->id,
+            'digest' => $this->optional_param('digest', '', PARAM_ALPHANUM),
+            'decision' => $decision,
+        ]);
     }
 
     /**

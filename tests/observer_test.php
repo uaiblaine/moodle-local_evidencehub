@@ -33,9 +33,11 @@ use local_evidencehub\local\policy;
 use local_evidencehub\local\status;
 use local_evidencehub\local\status_repository;
 use local_evidencehub\task\recompute_scope;
+use local_evidencehub\task\reset_decision;
 use local_evidencehub\tests\held_lock_factory;
 use local_evidencehub\tests\scenario;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A change made in tool_lp resets a decided evidence; a deletion drops its details, not its trail;
@@ -47,6 +49,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[CoversClass(observer::class)]
+#[CoversClass(reset_decision::class)]
 final class observer_test extends \advanced_testcase {
     use scenario;
 
@@ -79,7 +82,7 @@ final class observer_test extends \advanced_testcase {
         $this->setUser($this->worker);
         $meta = details::save($ue, $this->details_data());
         $this->setUser($this->verifier);
-        return details::verify((int) $meta->id);
+        return details::verify((int) $meta->id, $this->seen((int) $meta->id));
     }
 
     /**
@@ -133,7 +136,7 @@ final class observer_test extends \advanced_testcase {
             'moodle/competency:userevidenceview',
             'local/evidencehub:viewsensitive',
         ]));
-        return details::verify((int) $meta->id);
+        return details::verify((int) $meta->id, $this->seen((int) $meta->id));
     }
 
     /**
@@ -191,6 +194,47 @@ final class observer_test extends \advanced_testcase {
         $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $framework = $generator->create_framework();
         return [$framework, $generator->create_competency(['competencyframeworkid' => $framework->get('id')])];
+    }
+
+    /**
+     * A competency of a new framework whose policy counts verified evidence only.
+     *
+     * @return int The competency id; the administrator is the current user afterwards.
+     */
+    private function regulatory_competency(): int {
+        [$framework, $competency] = $this->competency();
+        $this->setAdminUser();
+        policy::save((object) [
+            'frameworkid' => (int) $framework->get('id'),
+            'competencyid' => 0,
+            'kind' => policy::KIND_REGULATORY,
+            'requireverified' => 1,
+            'requireproficiency' => 0,
+            'minhours' => null,
+            'alert1' => 60,
+            'alert2' => 30,
+            'gracedays' => 0,
+            'cyclemonths' => 0,
+            'onexpiry' => policy::ONEXPIRY_LOG,
+        ]);
+        return (int) $competency->get('id');
+    }
+
+    /**
+     * An evidence of the worker linked to a regulatory competency and then verified for it.
+     *
+     * @return array [the meta row, the competency id].
+     */
+    private function verified_for_a_competency(): array {
+        $competencyid = $this->regulatory_competency();
+        $ue = $this->evidence_of((int) $this->worker->id);
+        $this->setUser($this->worker);
+        api::create_user_evidence_competency($ue, $competencyid);
+        $meta = details::save($ue, $this->details_data(['expirydate' => 20990115]));
+        $this->setUser($this->verifier);
+        $meta = details::verify((int) $meta->id, $this->seen((int) $meta->id));
+        $this->assertSame(status::STATUS_VALID, $this->status_of($competencyid));
+        return [$meta, $competencyid];
     }
 
     /**
@@ -348,22 +392,7 @@ final class observer_test extends \advanced_testcase {
      * @return void
      */
     public function test_details_events_recompute(): void {
-        [$framework, $competency] = $this->competency();
-        $competencyid = (int) $competency->get('id');
-        $this->setAdminUser();
-        policy::save((object) [
-            'frameworkid' => (int) $framework->get('id'),
-            'competencyid' => 0,
-            'kind' => policy::KIND_REGULATORY,
-            'requireverified' => 1,
-            'requireproficiency' => 0,
-            'minhours' => null,
-            'alert1' => 60,
-            'alert2' => 30,
-            'gracedays' => 0,
-            'cyclemonths' => 0,
-            'onexpiry' => policy::ONEXPIRY_LOG,
-        ]);
+        $competencyid = $this->regulatory_competency();
         $ue = $this->evidence_of((int) $this->worker->id);
         api::create_user_evidence_competency($ue, $competencyid);
         $this->setUser($this->worker);
@@ -371,10 +400,10 @@ final class observer_test extends \advanced_testcase {
         $this->assertSame(status::STATUS_UNVERIFIED, $this->status_of($competencyid));
 
         $this->setUser($this->verifier);
-        details::verify((int) $meta->id);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
         $this->assertSame(status::STATUS_VALID, $this->status_of($competencyid));
 
-        details::reject((int) $meta->id, 'Unreadable.');
+        details::reject((int) $meta->id, $this->seen((int) $meta->id), 'Unreadable.');
         $this->assertSame(status::STATUS_UNVERIFIED, $this->status_of($competencyid));
     }
 
@@ -440,5 +469,167 @@ final class observer_test extends \advanced_testcase {
         delete_user($other);
         $this->assertFalse($DB->record_exists(status_repository::TABLE, ['userid' => $other->id]));
         $this->assertTrue($DB->record_exists(status_repository::TABLE, ['userid' => $this->worker->id]));
+    }
+
+    /**
+     * A worker links a verified evidence to another competency that needs verified evidence: nobody verified it for
+     * that one, so the decision goes back to pending, with the worker's reset in the trail, and neither competency
+     * counts as met. A verifier who links it decides by doing so, and both do.
+     *
+     * @return void
+     */
+    public function test_a_link_made_after_the_verification_is_not_verified(): void {
+        [$meta, $first] = $this->verified_for_a_competency();
+        $second = $this->regulatory_competency();
+        $this->setUser($this->worker);
+        api::create_user_evidence_competency((int) $meta->userevidenceid, $second);
+
+        $this->assertSame(status::STATUS_UNVERIFIED, $this->status_of($second), 'An unverified link counted.');
+        $this->assertSame(meta::VERIFY_PENDING, (int) details::get((int) $meta->userevidenceid)->verifystatus);
+        $this->assertSame(status::STATUS_UNVERIFIED, $this->status_of($first), 'The first pair kept a stale status.');
+        $trail = $this->trail((int) $meta->id);
+        $this->assertSame([audit::ACTION_RESET, (int) $this->worker->id], end($trail));
+
+        [$meta, $first] = $this->verified_for_a_competency();
+        $second = $this->regulatory_competency();
+        $this->setUser($this->verifier);
+        api::create_user_evidence_competency((int) $meta->userevidenceid, $second);
+        $this->assertSame(status::STATUS_VALID, $this->status_of($second));
+        $this->assertSame(status::STATUS_VALID, $this->status_of($first));
+        $this->assertNotContains(audit::ACTION_RESET, array_column($this->trail((int) $meta->id), 0));
+    }
+
+    /**
+     * A link to a competency that counts unverified evidence, and an unlink, keep the decision.
+     *
+     * @return void
+     */
+    public function test_a_link_that_needs_no_verification_keeps_the_decision(): void {
+        [$meta, $first] = $this->verified_for_a_competency();
+        [, $technical] = $this->competency();
+        $this->setUser($this->worker);
+        api::create_user_evidence_competency((int) $meta->userevidenceid, (int) $technical->get('id'));
+        $this->assertSame(status::STATUS_VALID, $this->status_of((int) $technical->get('id')));
+        api::delete_user_evidence_competency((int) $meta->userevidenceid, (int) $technical->get('id'));
+        $this->assertNull($this->status_of((int) $technical->get('id')));
+        $this->assertSame(meta::VERIFY_VERIFIED, (int) details::get((int) $meta->userevidenceid)->verifystatus);
+        $this->assertSame(status::STATUS_VALID, $this->status_of($first));
+    }
+
+    /**
+     * The link resets the evidence it names, not another one of the same pair; a site whose addresses name no
+     * evidence resets the one linked last.
+     *
+     * @return void
+     */
+    public function test_the_link_resets_the_evidence_it_is_about(): void {
+        [$older] = $this->verified_for_a_competency();
+        [$newer] = $this->verified_for_a_competency();
+        $competencyid = $this->regulatory_competency();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        foreach ([$older, $newer] as $meta) {
+            // Written without core's history entry, so each entry below is the only thing the observer sees.
+            $generator->create_user_evidence_competency([
+                'userevidenceid' => $meta->userevidenceid,
+                'competencyid' => $competencyid,
+            ]);
+        }
+        $log = function (string $url) use ($competencyid): void {
+            api::add_evidence(
+                (int) $this->worker->id,
+                $competencyid,
+                \context_user::instance((int) $this->worker->id),
+                \core_competency\evidence::ACTION_LOG,
+                'evidence_evidenceofpriorlearninglinked',
+                'core_competency',
+                'Linked',
+                false,
+                $url
+            );
+        };
+        $state = fn(\stdClass $meta): int => (int) details::get((int) $meta->userevidenceid)->verifystatus;
+        $this->setUser($this->worker);
+        $log(\core_competency\url::user_evidence((int) $older->userevidenceid)->out(false));
+        $this->assertSame([meta::VERIFY_PENDING, meta::VERIFY_VERIFIED], [$state($older), $state($newer)]);
+        $log('https://example.com/portfolio/evidence');
+        $this->assertSame(meta::VERIFY_PENDING, $state($newer));
+    }
+
+    /**
+     * The changes that reset a decision.
+     *
+     * @return array Case name => [what the worker does].
+     */
+    public static function resetting_changes(): array {
+        return ['a new link' => ['link'], 'an edit in tool_lp' => ['edit']];
+    }
+
+    /**
+     * While another writer holds the details, the reset is queued and the pair keeps from counting the change; the
+     * task resets it. A decision taken after the change was made on the changed evidence, so the task leaves it.
+     *
+     * @param string $change What the worker does.
+     * @return void
+     */
+    #[DataProvider('resetting_changes')]
+    public function test_a_reset_that_finds_the_details_locked_is_queued(string $change): void {
+        [$meta] = $this->verified_for_a_competency();
+        $second = $this->regulatory_competency();
+        $this->setUser($this->worker);
+        $make = fn() => $change === 'link'
+            ? api::create_user_evidence_competency((int) $meta->userevidenceid, $second)
+            : $this->rename_in_tool_lp($meta);
+        held_lock_factory::while_resources_held(['meta_' . $meta->id], $make);
+        $this->assertSame(meta::VERIFY_VERIFIED, (int) details::get((int) $meta->userevidenceid)->verifystatus);
+        $this->assertNull($this->status_of($second), 'The link counted before its reset.');
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(reset_decision::class));
+
+        ob_start();
+        $this->runAdhocTasks(reset_decision::class);
+        ob_end_clean();
+        $this->assertSame(meta::VERIFY_PENDING, (int) details::get((int) $meta->userevidenceid)->verifystatus);
+        $trail = $this->trail((int) $meta->id);
+        $this->assertSame([audit::ACTION_RESET, (int) $this->worker->id], end($trail));
+        if ($change === 'link') {
+            $this->assertSame(status::STATUS_UNVERIFIED, $this->status_of($second));
+        }
+
+        $this->setUser($this->verifier);
+        $decided = details::verify((int) $meta->id, $this->seen((int) $meta->id));
+        $before = (int) $decided->timeverified - 1;
+        $this->assertFalse(details::reset_decided_before($decided, (int) $this->worker->id, $before));
+        $this->assertSame(meta::VERIFY_VERIFIED, (int) details::get((int) $meta->userevidenceid)->verifystatus);
+    }
+
+    /**
+     * Control: a verifier's own change that finds the details locked has nothing to reset, so nothing is queued.
+     *
+     * @return void
+     */
+    public function test_a_verifiers_change_to_locked_details_queues_nothing(): void {
+        [$meta] = $this->verified_for_a_competency();
+        $this->setUser($this->verifier);
+        held_lock_factory::while_resources_held(['meta_' . $meta->id], fn() => $this->rename_in_tool_lp($meta));
+        $this->assertSame([], \core\task\manager::get_adhoc_tasks(reset_decision::class));
+        $this->assertSame(meta::VERIFY_VERIFIED, (int) details::get((int) $meta->userevidenceid)->verifystatus);
+    }
+
+    /**
+     * Deleting an account deletes the details of the worker's evidence, which core deletes without an event; the
+     * trail stays, and so do another worker's details.
+     *
+     * @return void
+     */
+    public function test_deleting_a_user_deletes_their_details(): void {
+        global $DB;
+        $meta = $this->verified();
+        $other = $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_meta([
+            'userid' => $this->verifier->id,
+        ]);
+        delete_user($this->worker);
+        $this->assertFalse($DB->record_exists('competency_userevidence', ['id' => $meta->userevidenceid]));
+        $this->assertFalse($DB->record_exists(details::TABLE, ['id' => $meta->id]), 'The details outlived the evidence.');
+        $this->assertTrue($DB->record_exists(details::TABLE, ['id' => $other->id]));
+        $this->assertSame(2, $DB->count_records('local_evidencehub_audit', ['metaid' => $meta->id]));
     }
 }

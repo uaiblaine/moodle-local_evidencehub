@@ -262,7 +262,7 @@ final class evidence_test extends \advanced_testcase {
         $this->setUser($this->worker);
         $meta = details::save($ue, $this->details_data());
         $this->setUser($this->user_with(['local/evidencehub:verify', 'moodle/competency:userevidenceview']));
-        details::verify((int) $meta->id);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
 
         $this->setUser($this->worker);
         $form = $this->submitted($this->submission((int) $this->worker->id, (int) $ue->get('id'), ['issuer' => 'Edited']));
