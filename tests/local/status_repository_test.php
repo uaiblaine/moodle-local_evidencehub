@@ -860,18 +860,17 @@ final class status_repository_test extends \advanced_testcase {
         $this->getDataGenerator()->enrol_user($this->worker->id, $course->id, 'student');
         api::update_course_competency_settings((int) $course->id, (object) ['pushratingstouserplans' => 0]);
         api::grade_competency_in_course((int) $course->id, (int) $this->worker->id, $competencyid, 1);
+        $DB->set_field(evidence::TABLE, 'timecreated', $this->freeze('2026-06-15 12:00'), ['grade' => 1]);
         $history = $DB->get_fieldset_select(evidence::TABLE, 'grade', 'grade IS NOT NULL ORDER BY id');
         $this->assertSame([4, 1], array_map('intval', $history), 'Precondition: core kept the failing rating in the history.');
         $this->assertSame(1, (int) $DB->get_field('competency_usercomp', 'proficiency', ['userid' => $this->worker->id]));
         $this->assertSame(20270110, $this->recompute()->effectiveexpiry);
 
         api::grade_competency((int) $this->worker->id, $competencyid, 4);
-        $renewed = (int) $DB->get_field_select(evidence::TABLE, 'MAX(timecreated)', 'grade = 4');
-        $this->assertSame(
-            meta::add_months(status_repository::site_day($renewed), 12),
-            $this->recompute()->effectiveexpiry,
-            'Control: a new proficient rating renews.'
-        );
+        // Core stamps the rating with the real time, ahead of the frozen clock.
+        $newest = (int) $DB->get_field_select(evidence::TABLE, 'MAX(id)', 'grade = 4');
+        $DB->set_field(evidence::TABLE, 'timecreated', $this->freeze('2026-06-15 12:00'), ['id' => $newest]);
+        $this->assertSame(20270615, $this->recompute()->effectiveexpiry, 'Control: a new proficient rating renews.');
     }
 
     /**
