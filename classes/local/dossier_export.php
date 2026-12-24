@@ -322,6 +322,25 @@ final class dossier_export {
     }
 
     /**
+     * The ZIP {@see self::store()} kept for an export.
+     *
+     * @param \stdClass $export The export row.
+     * @return \stored_file|null The file, or null when it is gone.
+     */
+    public static function stored_file(\stdClass $export): ?\stored_file {
+        $context = \context_user::instance((int) $export->requestedby, IGNORE_MISSING);
+        $file = $context ? get_file_storage()->get_file(
+            $context->id,
+            'local_evidencehub',
+            self::FILEAREA,
+            (int) $export->id,
+            '/',
+            self::filename($export)
+        ) : false;
+        return $file ?: null;
+    }
+
+    /**
      * Mark an export done; the caller announces it once the row is committed.
      *
      * @param \stdClass $export The export row; updated.

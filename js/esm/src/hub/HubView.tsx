@@ -315,6 +315,9 @@ const HubView = (props: ViewProps): ReactElement => {
     const widthspending = useRef(false);
     const flushref = useRef<() => void>(() => undefined);
     const posttimer = useRef<number | null>(null);
+    // The Inspect button of a pair changed in its drawer, until the rows that may no longer list it are drawn.
+    const changed = useRef<HTMLElement | null>(null);
+    const readAgain = useRef<(what: Owed) => void>(() => undefined);
 
     /**
      * The number the shared parts key a pair by: given the first time the view meets the pair.
@@ -507,6 +510,18 @@ const HubView = (props: ViewProps): ReactElement => {
             bandhold.current = null;
         }
     }, [bandloading, summary, banderror]);
+
+    // A pair changed in its drawer may have left the rows, and the button the focus went back to with it.
+    useEffect(() => {
+        const button = changed.current;
+        if (rowsloading || button === null) {
+            return;
+        }
+        changed.current = null;
+        if (!button.isConnected && (document.activeElement === null || document.activeElement === document.body)) {
+            root.current?.querySelector<HTMLElement>('[data-region="local-evidencehub-rows"]')?.focus();
+        }
+    }, [rowsloading, answered]);
 
     // The first load: both regions, in parallel, each in a request of its own.
     useEffect(() => {
@@ -712,6 +727,8 @@ const HubView = (props: ViewProps): ReactElement => {
             loadBand(query.current);
         }
     };
+    // The drawer calls the newest one, long after the render that opened it.
+    readAgain.current = retry;
 
     /**
      * Draw the filters asked for and store them in core's store, then read both regions again from the first page.
@@ -872,14 +889,19 @@ const HubView = (props: ViewProps): ReactElement => {
     };
 
     /**
-     * Open a pair's drawer from its Inspect button, holding Behat's counter until the drawer has opened.
+     * Open a pair's drawer from its Inspect button, holding Behat's counter until the drawer has opened. A form saved
+     * there changes the row, the panel's counts and the band: they are read again where the reader is, the scope, the
+     * search, the sort, the page and the selection kept.
      *
      * @param {HTMLElement} button The button pressed.
      * @returns {void}
      */
     const onInspect = (button: HTMLElement): void => {
         const release = hold('local_evidencehub/hub:inspect');
-        inspect(button, props.contextid, props.templateid).finally(release);
+        inspect(button, props.contextid, props.templateid, () => {
+            changed.current = button;
+            readAgain.current(EVERYTHING);
+        }).finally(release);
     };
 
     // The rows with their numbers, and the selection over them.

@@ -111,5 +111,15 @@ function xmldb_local_evidencehub_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026100524, 'local', 'evidencehub');
     }
 
+    if ($oldversion < 2026100529) {
+        // Core deletes the evidence of a deleted account without an event, so the details of those evidence stayed
+        // behind. From now on observer::user_deleted() deletes them with the account.
+        $DB->delete_records_select(
+            'local_evidencehub_meta',
+            'userevidenceid NOT IN (SELECT ue.id FROM {competency_userevidence} ue)'
+        );
+        upgrade_plugin_savepoint(true, 2026100529, 'local', 'evidencehub');
+    }
+
     return true;
 }

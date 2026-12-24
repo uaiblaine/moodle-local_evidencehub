@@ -29,6 +29,10 @@ const REGION = '[data-region="local-evidencehub-hub"]';
 const SELECTALL = '[data-action="selectall"]';
 const ROW = '[data-region="worker"]';
 const INSPECT = '[data-action="inspect"]';
+const EXPORTFORM = '.local-evidencehub-matrix-form';
+
+/** How long a second export is ignored, in milliseconds: a streamed ZIP leaves the page, and its button, as they are. */
+const POST_GUARD = 3000;
 
 /**
  * Make the heading checkbox reflect the rows: ticked when all are, mixed when some are.
@@ -47,7 +51,26 @@ const reflect = (region) => {
 };
 
 /**
- * Bind the selection checkboxes and the drawer buttons of the matrix page.
+ * Let one export out of a double click: a submission that follows another within the guard is dropped.
+ *
+ * The button is not disabled: its name and value are part of what the form posts.
+ *
+ * @param {HTMLFormElement} form The form of the matrix.
+ */
+const guardExport = (form) => {
+    let posted = null;
+    form.addEventListener('submit', (event) => {
+        const now = Date.now();
+        if (posted !== null && now - posted < POST_GUARD) {
+            event.preventDefault();
+            return;
+        }
+        posted = now;
+    });
+};
+
+/**
+ * Bind the selection checkboxes, the drawer buttons and the export of the matrix page.
  */
 export const init = () => {
     const region = document.querySelector(REGION);
@@ -56,6 +79,7 @@ export const init = () => {
     }
     // A page restored from the history keeps its ticks.
     reflect(region);
+    region.querySelectorAll(EXPORTFORM).forEach(guardExport);
     region.addEventListener('change', (event) => {
         if (event.target.matches(SELECTALL)) {
             region.querySelectorAll(ROW).forEach((row) => {

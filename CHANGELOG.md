@@ -8,6 +8,56 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Version 2026100529: a verified evidence no longer proves a competency it was linked to after the verification. Under a
+  policy that requires verified evidence, such a link sends the decision back to pending, as an edit does, unless
+  whoever linked it may decide on the evidence; the verifiers are asked again. A link to a competency that does not
+  require verification, and an unlink, keep the decision. Links made before this version are not reviewed.
+- In the same version, "Verify or reject" decides on what the verifier was shown: when the details, the evidence, its
+  files or its linked competencies changed since the page or the drawer showed them, the decision is refused and the
+  verifier is asked to reload. `details::verify()` and `details::reject()` take the digest of what was shown.
+- In the same version, nobody verifies or rejects inside "Log in as", and an edit made there never keeps a decision.
+- In the same version, a reset that finds the details locked by another writer is queued instead of lost (new ad hoc
+  task `reset_decision`).
+- In the same version, the readiness web service, a new dossier, the verification page's current status, the evidence
+  page, the drawer and the pills no longer read a pair as compliant after its expiry while the task had not reached it.
+  "Evaluate validity transitions" runs every five minutes instead of hourly and goes on until nothing is due (at most
+  five minutes a run), instead of 500 pairs an hour; a site that customised its schedule keeps its own.
+- In the same version, the verifiers are asked when a pending evidence is linked to a competency that requires
+  verification after its details were entered, the order the evidence page leads to.
+- In the same version, a failing rating given in a course that does not push its ratings to learning plans no longer
+  renews the date of an older proficient rating. A pair already dated that way is corrected by the weekly reconcile.
+- In the same version, deleting an account deletes the details of the worker's evidence; the upgrade deletes those
+  whose evidence was already gone. The trail, the dossiers and the export requests stay, and a data request now reaches
+  them after Moodle removed the user context, in the system context.
+- In the same version, the readiness web service answers `ready` false for a template that requires no competency.
+- In the same version, `local/evidencehub:receivealerts` declares the personal data risk: a role that may only override
+  safe capabilities can no longer grant or override it.
+- In the same version, a pair is recomputed once the save that changed it has committed, not inside it: two saves about
+  one worker and competency at the same moment could store the older status, or roll one of the saves back.
+- In the same version, a policy corrected or removed while the recomputation of the change before it runs queues its own:
+  it used to be dropped for the pairs that run had done already, until the weekly reconcile. The same holds for a queued
+  pair and for a verification request.
+- In the same version, the form of a new competency override no longer clears "Only verified evidence counts" inherited
+  from a technical framework policy.
+- In the same version, a dossier export whose background process was killed is marked failed and its requester told when
+  the task runs again, instead of staying "running" in silence; one killed after it was stored is announced then.
+- In the same version, a form saved in the inspection drawer reads the hub's list again in place: the scope, the search,
+  the sort, the page and the selection stay. The matrix still reloads its page.
+- In the same version, a matrix page past the last one shows the last one, and a double click on its "Export dossiers"
+  exports once.
+- In the same version, each status has its own sign in the matrix's cells and legend, not only a colour: "compliant" and
+  "awaiting verification" were both blank, "due soon" and "due, critical" both a number of days.
+- In the same version, the actions repeated for each evidence or competency name it to assistive technology; Previous,
+  Next and the list's "Export dossiers" keep the keyboard focus when they can do nothing more; a line of the hub's band
+  gives its label in full in its tooltip.
+- In the same version, "Revoke" on a dossier and "Remove override" on a policy ask for confirmation.
+- In the same version, the weekly digest lists at most 50 workers, those with the most urgent pairs, and 20 pairs of each,
+  and says how many more there are.
+- In the same version, "Reconcile validity statuses" reads the site a range of 100 workers at a time instead of the whole
+  set of pairs for every 500, and a run that was killed is resumed where it stopped.
+- In the same version, `local_evidencehub_report_rows` asked for no counts returns only the option in force of each filter;
+  the names of the cohorts are formatted only when they are returned.
+
 - Version 2026100528: the first click after opening the search of the hub's list is no longer lost. With the search
   open and empty, a press on Filters, Columns, View or Download folded the field at once, so the button moved away
   before it was released and nothing opened. The field now folds as the click arrives, for a mouse and for a finger;

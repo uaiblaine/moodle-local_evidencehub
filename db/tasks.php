@@ -26,9 +26,11 @@ defined('MOODLE_INTERNAL') || die();
 
 $tasks = [
     [
+        // Often: a certificate expires at midnight, and the hub's list reads the stored status until this runs. A run
+        // with nothing due is one indexed read.
         'classname' => \local_evidencehub\task\evaluate_validity::class,
         'blocking' => 0,
-        'minute' => '17',
+        'minute' => '*/5',
         'hour' => '*',
         'day' => '*',
         'month' => '*',

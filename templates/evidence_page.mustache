@@ -49,6 +49,7 @@
                 "hasdetails": true,
                 "cancomplete": false,
                 "canverify": true,
+                "digest": "9f86d081884c7d65",
                 "metaid": 4,
                 "typename": "Regulatory training certificate (NR)",
                 "restricted": false,
@@ -78,7 +79,8 @@
         "dossiers": [
             {"id": 5, "created": "29/10/26, 14:32", "createdby": "Carla Menezes", "template": "Electricians",
              "revoked": false, "revokedon": "", "revokedlabel": "", "canrevoke": true,
-             "revokelabel": "Revoke the dossier for Electricians of 29/10/26, 14:32"}
+             "revokelabel": "Revoke the dossier for Electricians of 29/10/26, 14:32",
+             "revokeconfirm": "Revoke the dossier for Electricians of 29/10/26, 14:32?"}
         ],
         "actionurl": "https://example.com/local/evidencehub/evidence.php?userid=3",
         "sesskey": "abc123"
@@ -130,8 +132,10 @@
                             <input type="hidden" name="sesskey" value="{{sesskey}}">
                             <input type="hidden" name="action" value="revokedossier">
                             <input type="hidden" name="dossierid" value="{{id}}">
-                            <button type="submit" class="btn btn-outline-danger btn-sm"
-                                aria-label="{{revokelabel}}">{{#str}} dossierrevoke, local_evidencehub {{/str}}</button>
+                            <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="{{revokelabel}}"
+                                data-modal="confirmation" data-modal-type="delete" data-modal-content="{{revokeconfirm}}"
+                                data-modal-title-str='["dossierrevoke", "local_evidencehub"]'
+                                data-modal-yes-button-str='["dossierrevoke", "local_evidencehub"]'>{{#str}} dossierrevoke, local_evidencehub {{/str}}</button>
                         </form>
                         {{/canrevoke}}
                     </td>

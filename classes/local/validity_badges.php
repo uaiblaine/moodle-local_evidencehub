@@ -75,7 +75,7 @@ final class validity_badges {
         // Restricted when the stored flag or the deciding evidence's type says so, as the drawer and the dossier
         // read it: a type made sensitive after the last recompute must not show its pair's date.
         [$insql, $params] = $DB->get_in_or_equal($competencyids, SQL_PARAMS_NAMED);
-        $sql = "SELECT s.competencyid, s.status, s.effectiveexpiry,
+        $sql = "SELECT s.competencyid, s.userid, s.status, s.effectiveexpiry, s.nexttransition,
                        CASE WHEN s.issensitive = 1 OR t.issensitive = 1 THEN 1 ELSE 0 END AS issensitive
                   FROM {" . status_repository::TABLE . "} s
              LEFT JOIN {" . details::TABLE . "} m ON m.id = s.metaid
@@ -87,11 +87,11 @@ final class validity_badges {
         $badges = [];
         $unmatched = [];
         foreach ($competencyids as $competencyid) {
-            if (!isset($statuses[$competencyid])) {
+            $row = isset($statuses[$competencyid]) ? status_repository::as_of_now($statuses[$competencyid]) : null;
+            if ($row === null) {
                 $unmatched[] = $competencyid;
                 continue;
             }
-            $row = $statuses[$competencyid];
             if ($row->issensitive && $restricted) {
                 $restrictedname = get_string('validityrestricted', 'local_evidencehub');
                 $badges[$competencyid] = [

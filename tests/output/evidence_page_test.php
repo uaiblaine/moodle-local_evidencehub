@@ -73,7 +73,7 @@ final class evidence_page_test extends \advanced_testcase {
             'local/evidencehub:viewsensitive',
             'moodle/competency:userevidenceview',
         ]));
-        details::reject((int) $meta->id, 'Unreadable.');
+        details::reject((int) $meta->id, $this->seen((int) $meta->id), 'Unreadable.');
     }
 
     /**
@@ -238,6 +238,8 @@ final class evidence_page_test extends \advanced_testcase {
      * @return void
      */
     public function test_each_linked_competency_shows_its_validity(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $framework = $generator->create_framework();
         $competency = $generator->create_competency([
@@ -281,6 +283,8 @@ final class evidence_page_test extends \advanced_testcase {
      * @return void
      */
     public function test_a_restricted_deciding_evidence_restricts_every_pill(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $framework = $generator->create_framework();
         $competency = $generator->create_competency(['competencyframeworkid' => $framework->get('id')]);
@@ -347,5 +351,115 @@ final class evidence_page_test extends \advanced_testcase {
         $html = $OUTPUT->render_from_template('local_evidencehub/evidence_page', $page->export_for_template($OUTPUT));
         $this->assertStringContainsString('Safety &amp; Health &lt; 2', $html);
         $this->assertStringNotContainsString('&amp;amp;', $html);
+    }
+
+    /**
+     * A verifier's button carries the digest of what the page shows, and evidence_page.js hands it to the form; the
+     * owner, who never decides, gets none.
+     *
+     * @return void
+     */
+    public function test_the_verify_button_carries_the_digest(): void {
+        global $PAGE;
+        $this->setUser($this->worker);
+        $this->assertSame('', $this->export()['items'][$this->healthid]['digest']);
+        $this->setUser($this->user_with([
+            'local/evidencehub:verify',
+            'local/evidencehub:viewsensitive',
+            'moodle/competency:userevidenceview',
+        ]));
+        $item = $this->export()['items'][$this->healthid];
+        $digest = $this->seen($item['metaid']);
+        $this->assertSame(64, strlen($digest));
+        $this->assertSame($digest, $item['digest']);
+        $html = $PAGE->get_renderer('core')->render_from_template('local_evidencehub/evidence_item', $item);
+        $this->assertMatchesRegularExpression('~<button[^>]*data-action="verify"[^>]*data-digest="' . $digest . '"~', $html);
+        foreach (['evidence_page', 'drawer'] as $module) {
+            $this->assertStringContainsString(
+                'digest: button.dataset.digest',
+                file_get_contents(__DIR__ . "/../../amd/src/$module.js"),
+                "$module.js opens the form without saying what was shown."
+            );
+        }
+    }
+
+    /**
+     * The status of a linked competency is of today: past its expiry it reads expired before the task rewrites it.
+     *
+     * @return void
+     */
+    public function test_a_competencys_status_is_of_today(): void {
+        global $DB;
+        $this->setAdminUser();
+        $this->setTimezone('UTC', 'UTC');
+        $at = fn(string $day): int => (new \DateTimeImmutable($day, new \DateTimeZone('UTC')))->getTimestamp();
+        $this->mock_clock_with_frozen($at('2026-06-15'));
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $competency = $generator->create_competency(['competencyframeworkid' => $generator->create_framework()->get('id')]);
+        $meta = $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_evidence([
+            'userid' => $this->worker->id,
+            'competencyid' => $competency->get('id'),
+            'issuedate' => 20250101,
+            'expirydate' => 20260615,
+        ]);
+        $label = fn(): string => $this->export()['items'][(int) $meta->userevidenceid]['competencies'][0]['statuslabel'];
+        $this->assertSame(status::label(status::STATUS_CRITICAL), $label());
+        $this->mock_clock_with_frozen($at('2026-06-16'));
+        $this->assertSame(status::label(status::STATUS_EXPIRED), $label());
+        $stored = (int) $DB->get_field('local_evidencehub_status', 'status', ['userid' => $this->worker->id]);
+        $this->assertSame(status::STATUS_CRITICAL, $stored, 'Viewing the page wrote the status.');
+    }
+
+    /**
+     * Each action's name says which evidence it acts on, its own text first.
+     *
+     * @return void
+     */
+    public function test_each_action_names_its_evidence(): void {
+        global $PAGE;
+        $second = $this->evidence_of((int) $this->worker->id);
+        $second->set('name', 'Fish & chips');
+        $second->update();
+        $this->setAdminUser();
+        $data = (new evidence_page((int) $this->worker->id))->export_for_template($PAGE->get_renderer('core'));
+        $html = $PAGE->get_renderer('core')->render_from_template('local_evidencehub/evidence_page', $data);
+        foreach (['edit' => 'Edit', 'complete' => 'Complete details', 'verify' => 'Verify or reject'] as $action => $text) {
+            preg_match_all('~<button[^>]*data-action="' . $action . '"[^>]*aria-label="([^"]*)"~', $html, $matches);
+            $this->assertNotEmpty($matches[1], $action);
+            $this->assertSame(substr_count($html, 'data-action="' . $action . '"'), count(array_unique($matches[1])), $action);
+            foreach ($matches[1] as $label) {
+                $this->assertStringStartsWith("$text: ", $label);
+            }
+        }
+        $this->assertStringContainsString('aria-label="Complete details: Fish &amp; chips"', $html);
+        $this->assertStringContainsString('aria-label="Link competencies: Fish &amp; chips"', $html);
+    }
+
+    /**
+     * Revoking a dossier asks first, naming it: core's confirmation, which prints the question as HTML, so a name with
+     * markup in it is escaped for that sink and again for the attribute.
+     *
+     * @return void
+     */
+    public function test_revoking_asks_first(): void {
+        global $PAGE;
+        $this->setAdminUser();
+        $template = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_template(['shortname' => 'Fish & chips']);
+        $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_dossier([
+            'userid' => $this->worker->id,
+            'templateid' => $template->get('id'),
+            'createdby' => get_admin()->id,
+        ]);
+        $output = $PAGE->get_renderer('core');
+        $data = (new evidence_page((int) $this->worker->id))->export_for_template($output);
+        $html = $output->render_from_template('local_evidencehub/evidence_page', $data);
+        $this->assertMatchesRegularExpression(
+            '~<button type="submit"[^>]*data-modal="confirmation" data-modal-type="delete" '
+                . 'data-modal-content="Revoke the dossier for Fish &amp;amp; chips of ~',
+            $html
+        );
+        // Core clicks the button again after a yes: a destination would turn the POST into a GET.
+        $this->assertStringNotContainsString('data-modal-destination', $html);
     }
 }

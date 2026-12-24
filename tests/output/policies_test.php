@@ -329,4 +329,49 @@ final class policies_test extends \advanced_testcase {
         }
         return $html;
     }
+
+    /**
+     * Each action's name says which competency it acts on, and removing an override asks first, naming it in a question
+     * core prints as HTML.
+     *
+     * @return void
+     */
+    public function test_each_action_names_its_competency_and_a_removal_asks(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $framework = $generator->create_framework();
+        $ids = [];
+        foreach (['Fish & chips', 'Heights', 'Fire'] as $name) {
+            $ids[] = (int) $generator->create_competency([
+                'competencyframeworkid' => $framework->get('id'),
+                'shortname' => $name,
+            ])->get('id');
+        }
+        foreach (array_slice($ids, 0, 2) as $competencyid) {
+            policy::save((object) [
+                'frameworkid' => (int) $framework->get('id'),
+                'competencyid' => $competencyid,
+                'kind' => policy::KIND_TECHNICAL,
+                'alert1' => 60,
+                'alert2' => 30,
+                'gracedays' => 0,
+                'cyclemonths' => 0,
+                'onexpiry' => policy::ONEXPIRY_LOG,
+            ]);
+        }
+        $output = $PAGE->get_renderer('core');
+        $export = (new framework_policies((int) $framework->get('id')))->export_for_template($output);
+        $html = $output->render_from_template('local_evidencehub/framework_policies', $export);
+        $names = ['Edit override: Fish &amp; chips', 'Remove override: Fish &amp; chips', 'Edit override: Heights',
+            'Remove override: Heights', 'Override: Fire'];
+        foreach ($names as $name) {
+            $this->assertSame(1, substr_count($html, 'aria-label="' . $name . '"'), $name);
+        }
+        $asks = '~<button type="submit"[^>]*data-modal="confirmation" data-modal-type="delete"~';
+        $this->assertSame(2, preg_match_all($asks, $html));
+        $this->assertStringContainsString('data-modal-content="Remove the override of Fish &amp;amp; chips?', $html);
+        $this->assertStringNotContainsString('data-modal-destination', $html);
+    }
 }

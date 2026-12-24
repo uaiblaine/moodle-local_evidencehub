@@ -1,1 +1,2 @@
-s/(\$DB->delete_records\(status_repository::TABLE, \['userid' => \(int\) \$event->objectid\]\);\n)\s*hub_kpis::bump_generation\(\);\n/$1/;
+s/\$DB->delete_records\(details::TABLE, \['userid' => \(int\) \$event->objectid\]\);
+        hub_kpis::bump_generation\(\);/\$DB->delete_records(details::TABLE, ['userid' => (int) \$event->objectid]);/;

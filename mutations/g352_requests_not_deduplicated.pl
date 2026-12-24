@@ -1,1 +1,1 @@
-s/\\core\\task\\manager::queue_adhoc_task\(\$task, true\);/\\core\\task\\manager::queue_adhoc_task(\$task);/;
+s/task_queue::once\(\$task\);/\\core\\task\\manager::queue_adhoc_task(\$task);/;

@@ -41,7 +41,8 @@ No schema change.
     context (`hub_access::require_template`), and is used only to find the worker's plan for the
     "Open in learning plan" link.
 - Everything after an action (verify, reject, edit, recycling) reloads the hub page with a
-  `core/pending` marker left unresolved until the reload (S3's lesson), so Behat waits.
+  `core/pending` marker left unresolved until the reload (S3's lesson), so Behat waits. Since 2026100529 the React
+  list passes `open()` a callback instead and reads its rows and band again in place; the matrix still reloads.
 
 ## Content (renderable `output\pair_drawer`, template `pair_drawer.mustache`)
 

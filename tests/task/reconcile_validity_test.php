@@ -146,7 +146,7 @@ final class reconcile_validity_test extends \advanced_testcase {
     }
 
     /**
-     * The reconciliation reads every chunk, not only the first.
+     * The reconciliation reads every step of workers, not only the first.
      *
      * @return void
      */
@@ -155,7 +155,7 @@ final class reconcile_validity_test extends \advanced_testcase {
         $records = $this->getDataGenerator()->get_plugin_generator('local_evidencehub');
         // Rows nothing proves, of ids no user has (test sequences start anywhere): each one visited is removed.
         $first = (int) $DB->get_field_sql('SELECT MAX(id) FROM {user}') + 1000;
-        for ($i = 0; $i <= status_repository::CHUNK; $i++) {
+        for ($i = 0; $i <= status_repository::WORKERS; $i++) {
             $records->create_status(['userid' => $first + $i, 'competencyid' => $this->competencyb->get('id')]);
         }
         ob_start();
@@ -163,7 +163,7 @@ final class reconcile_validity_test extends \advanced_testcase {
         $output = ob_get_clean();
         $left = $DB->get_fieldset_select(status_repository::TABLE, 'userid', 'userid >= :first', ['first' => $first]);
         $this->assertSame([], $left, $output);
-        $this->assertStringContainsString('Reconciled ' . (status_repository::CHUNK + 4) . ' pairs', $output);
+        $this->assertStringContainsString('Reconciled ' . (status_repository::WORKERS + 4) . ' pairs', $output);
     }
 
     /**
@@ -287,5 +287,72 @@ final class reconcile_validity_test extends \advanced_testcase {
         $this->runAdhocTasks(recompute_scope::class);
         ob_end_clean();
         $this->assertSame(status::STATUS_UNVERIFIED, $status());
+    }
+
+    /**
+     * A run killed on the way is resumed after the last worker it finished; a pass that ends leaves no resume point, so
+     * the next one starts at the first worker.
+     *
+     * @return void
+     */
+    public function test_a_killed_run_is_resumed(): void {
+        global $DB;
+        $records = $this->getDataGenerator()->get_plugin_generator('local_evidencehub');
+        $first = (int) $DB->get_field_sql('SELECT MAX(id) FROM {user}') + 1000;
+        for ($i = 0; $i <= status_repository::WORKERS; $i++) {
+            $records->create_status(['userid' => $first + $i, 'competencyid' => $this->competencyb->get('id')]);
+        }
+        $killed = new class extends reconcile_validity {
+            /**
+             * Die once the first step is remembered.
+             *
+             * @param int $userid The worker.
+             * @return void
+             * @throws \coding_exception Always.
+             */
+            #[\Override]
+            protected function remember(int $userid): void {
+                parent::remember($userid);
+                throw new \coding_exception('killed');
+            }
+        };
+        ob_start();
+        try {
+            $killed->execute();
+            $this->fail('The run was not stopped.');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('killed', $e->getMessage());
+        }
+        // The worker's three pairs went first, with the workers after them.
+        $left = $DB->count_records_select(status_repository::TABLE, 'userid >= ?', [$first]);
+        $this->assertSame(2, $left);
+        $after = (int) get_config('local_evidencehub', reconcile_validity::RESUME);
+        $this->assertSame($first + status_repository::WORKERS - 2, $after);
+
+        ob_clean();
+        (new reconcile_validity())->execute();
+        $this->assertStringContainsString("Resuming after user $after.", ob_get_contents());
+        $this->assertStringContainsString('Reconciled 2 pairs', ob_get_contents());
+        $this->assertFalse(get_config('local_evidencehub', reconcile_validity::RESUME));
+
+        ob_clean();
+        (new reconcile_validity())->execute();
+        $this->assertStringContainsString('Reconciled 3 pairs', ob_get_clean());
+    }
+
+    /**
+     * A policy's recomputation neither reads nor moves the reconciliation's resume point.
+     *
+     * @return void
+     */
+    public function test_a_scope_leaves_the_resume_point_alone(): void {
+        set_config(reconcile_validity::RESUME, PHP_INT_MAX, 'local_evidencehub');
+        $task = new recompute_scope();
+        $task->set_custom_data(['frameworkid' => $this->frameworka->get('id')]);
+        ob_start();
+        $task->execute();
+        ob_end_clean();
+        $this->assertSame(self::ids($this->competenciesa), $this->stored());
+        $this->assertSame((string) PHP_INT_MAX, get_config('local_evidencehub', reconcile_validity::RESUME));
     }
 }

@@ -17,6 +17,7 @@
 namespace local_evidencehub\tests;
 
 use core_competency\user_evidence;
+use local_evidencehub\local\details;
 
 /**
  * Users holding chosen capabilities, evidence and details, for the tests.
@@ -100,6 +101,28 @@ trait scenario {
             'authcode' => '',
             'hours' => 8,
         ]);
+    }
+
+    /**
+     * The digest a page showing an evidence now would carry into the verification form.
+     *
+     * @param int $metaid The meta row id.
+     * @return string
+     */
+    protected function seen(int $metaid): string {
+        global $DB;
+        return details::digest($DB->get_record(details::TABLE, ['id' => $metaid], '*', MUST_EXIST));
+    }
+
+    /**
+     * The current user enters another account through "Log in as".
+     *
+     * @param \stdClass $user The account entered.
+     * @return void
+     */
+    protected function log_in_as(\stdClass $user): void {
+        \core\session\manager::loginas((int) $user->id, \context_system::instance());
+        $this->assertTrue(\core\session\manager::is_loggedinas(), 'Precondition: the session is borrowed.');
     }
 
     /**

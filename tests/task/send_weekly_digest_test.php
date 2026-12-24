@@ -193,13 +193,15 @@ final class send_weekly_digest_test extends \advanced_testcase {
     }
 
     /**
-     * A mentor whose workers are all compliant gets nothing; one with something to report does.
+     * A mentor whose workers are all compliant gets nothing; one with something to report does, about the workers
+     * who are behind alone.
      *
      * @return void
      */
     public function test_a_mentor_with_nothing_to_report_gets_none(): void {
-        $compliant = $this->worker($this->templateid);
-        $behind = $this->worker($this->templateid);
+        // Names of their own: the generator may draw the same one for both.
+        $compliant = $this->worker($this->templateid, ['firstname' => 'Compliant', 'lastname' => 'Worker']);
+        $behind = $this->worker($this->templateid, ['firstname' => 'Behind', 'lastname' => 'Worker']);
         foreach ($this->competencyids as $index => $competencyid) {
             $this->status_row((int) $compliant->id, $competencyid, status::STATUS_VALID, 20280101);
             $status = $index === 0 ? status::STATUS_EXPIRED : status::STATUS_VALID;
@@ -207,12 +209,16 @@ final class send_weekly_digest_test extends \advanced_testcase {
         }
         $capabilities = ['local/evidencehub:receivealerts', 'moodle/competency:userevidenceview'];
         $quiet = $this->mentor([$compliant], $capabilities);
-        $told = $this->mentor([$behind], $capabilities);
+        $told = $this->mentor([$compliant, $behind], $capabilities);
 
         $digests = $this->run_digest();
         $this->assertArrayNotHasKey((int) $quiet->id, $digests);
         $this->assertSame([(int) $told->id], array_keys($digests));
-        $this->assertStringContainsString(fullname($behind) . ' (2 compliant)', $digests[(int) $told->id]->fullmessage);
+        $body = $digests[(int) $told->id]->fullmessage;
+        $this->assertStringContainsString(fullname($behind) . ' (2 compliant)', $body);
+        $this->assertStringNotContainsString(fullname($compliant), $body);
+        // The task logs a digest that fails and goes on, so only a direct call tells "nothing to send" from an error.
+        $this->assertFalse((new digest())->send((int) $quiet->id));
     }
 
     /**
@@ -299,7 +305,8 @@ final class send_weekly_digest_test extends \advanced_testcase {
         $blind = $this->mentor([$worker], $capabilities, false);
         $reader = $this->mentor([$worker], $capabilities);
         $this->assertSame([(int) $reader->id], array_keys($this->run_digest()));
-        $this->assertSame([], (new digest())->report((int) $blind->id, [(int) $worker->id]));
+        $report = (new digest())->report((int) $blind->id, [(int) $worker->id]);
+        $this->assertSame(['workers' => [], 'others' => 0], $report);
     }
 
     /**
@@ -339,5 +346,45 @@ final class send_weekly_digest_test extends \advanced_testcase {
         $this->assertSame('0', get_config('local_evidencehub', 'digestafter'));
         $this->assertSame('20260608', get_config('local_evidencehub', 'digestround'));
         $this->assertSame([(int) $mentor->id], array_keys($this->run_digest()));
+    }
+
+    /**
+     * A digest is bounded: the workers with the most urgent pairs, each with its most urgent ones, and how many more
+     * there are. The control: within the bounds everybody and every pair is listed, and nothing is said of others.
+     *
+     * @return void
+     */
+    public function test_a_digest_lists_the_most_urgent_and_counts_the_rest(): void {
+        [$c1, $c2, $c3] = $this->competencyids;
+        $workers = [];
+        // By name, the most urgent comes last: a digest cut in the order it reads them would leave Zoe out.
+        foreach (['Ann' => 20260801, 'Bob' => 20260720, 'Zoe' => 20260620] as $name => $expiry) {
+            $workers[$name] = $this->worker($this->templateid, ['firstname' => $name, 'lastname' => $name]);
+            $this->status_row((int) $workers[$name]->id, $c1, status::STATUS_DUE, 20260901);
+            $this->status_row((int) $workers[$name]->id, $c2, status::STATUS_DUE, 20260830);
+            $this->status_row((int) $workers[$name]->id, $c3, status::STATUS_DUE, $expiry);
+        }
+        $capabilities = ['local/evidencehub:receivealerts', 'moodle/competency:userevidenceview'];
+        $mentor = $this->mentor(array_values($workers), $capabilities);
+
+        $this->assertTrue((new digest(2, 2))->send((int) $mentor->id));
+        $message = $this->sink->get_messages()[0];
+        $this->sink->clear();
+        foreach ([$message->fullmessage, $message->fullmessagehtml] as $body) {
+            $this->assertStringNotContainsString('Ann', $body);
+            $this->assertLessThan(strpos($body, 'Zoe'), strpos($body, 'Bob'));
+            $this->assertStringContainsString('C3: Due soon, expiry 2026-06-20', $body);
+            $this->assertStringContainsString('C2: Due soon, expiry 2026-08-30', $body);
+            $this->assertStringNotContainsString('C1:', $body);
+            $this->assertSame(2, substr_count($body, get_string('digestmorepairs', 'local_evidencehub', 1)));
+            $others = (object) ['listed' => 2, 'others' => 1];
+            $this->assertStringContainsString(get_string('digestmoreworkers', 'local_evidencehub', $others), $body);
+        }
+
+        $body = $this->run_digest()[(int) $mentor->id]->fullmessage;
+        $this->assertStringContainsString('Ann', $body);
+        $this->assertSame(3, substr_count($body, 'C1:'));
+        $this->assertStringNotContainsString(get_string('digestmorepairs', 'local_evidencehub', 1), $body);
+        $this->assertStringNotContainsString('most urgent', $body);
     }
 }

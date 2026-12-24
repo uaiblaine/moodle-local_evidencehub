@@ -235,7 +235,7 @@ final class details_test extends \advanced_testcase {
         $meta = $this->saved_by_worker();
         $this->setUser($this->verifier);
         $sink = $this->redirectEvents();
-        $verified = details::verify((int) $meta->id, '');
+        $verified = details::verify((int) $meta->id, $this->seen((int) $meta->id));
         $events = $sink->get_events();
         $sink->close();
 
@@ -273,7 +273,7 @@ final class details_test extends \advanced_testcase {
         $this->setUser($this->user_with($capabilities));
         foreach (['verify', 'reject'] as $method) {
             try {
-                details::$method((int) $meta->id, 'A note');
+                details::$method((int) $meta->id, $this->seen((int) $meta->id), 'A note');
                 $this->fail("$method passed without $missing.");
             } catch (\required_capability_exception $e) {
                 $this->assertStringContainsString(get_capability_string($missing), $e->getMessage());
@@ -282,7 +282,7 @@ final class details_test extends \advanced_testcase {
         $this->assertSame(meta::VERIFY_PENDING, (int) details::get((int) $meta->userevidenceid)->verifystatus);
 
         $this->setUser($this->verifier);
-        details::reject((int) $meta->id, 'A note');
+        details::reject((int) $meta->id, $this->seen((int) $meta->id), 'A note');
         $this->assertSame(meta::VERIFY_REJECTED, (int) details::get((int) $meta->userevidenceid)->verifystatus);
     }
 
@@ -297,7 +297,7 @@ final class details_test extends \advanced_testcase {
         $this->setUser($this->worker);
         foreach (['verify', 'reject'] as $method) {
             try {
-                details::$method((int) $meta->id, 'A note');
+                details::$method((int) $meta->id, $this->seen((int) $meta->id), 'A note');
                 $this->fail("The owner could $method their own evidence.");
             } catch (\moodle_exception $e) {
                 $this->assertSame('cannotverifyown', $e->errorcode);
@@ -308,7 +308,7 @@ final class details_test extends \advanced_testcase {
 
         $this->setUser($this->verifier);
         $this->assertTrue(details::can_verify((int) $this->worker->id));
-        details::verify((int) $meta->id);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
         $this->assertSame(meta::VERIFY_VERIFIED, (int) details::get((int) $meta->userevidenceid)->verifystatus);
     }
 
@@ -321,14 +321,14 @@ final class details_test extends \advanced_testcase {
         $meta = $this->saved_by_worker();
         $this->setUser($this->verifier);
         try {
-            details::reject((int) $meta->id, "  \n ");
+            details::reject((int) $meta->id, $this->seen((int) $meta->id), "  \n ");
             $this->fail('A rejection without a note passed.');
         } catch (\moodle_exception $e) {
             $this->assertSame('rejectneedsnote', $e->errorcode);
         }
         $this->assertSame(meta::VERIFY_PENDING, (int) details::get((int) $meta->userevidenceid)->verifystatus);
 
-        $rejected = details::reject((int) $meta->id, ' The file is unreadable. ');
+        $rejected = details::reject((int) $meta->id, $this->seen((int) $meta->id), ' The file is unreadable. ');
         $this->assertSame(meta::VERIFY_REJECTED, (int) $rejected->verifystatus);
         $this->assertSame('The file is unreadable.', $rejected->verifynote);
         $trail = $this->trail((int) $meta->id);
@@ -343,21 +343,21 @@ final class details_test extends \advanced_testcase {
     public function test_the_same_decision_twice_is_refused(): void {
         $meta = $this->saved_by_worker();
         $this->setUser($this->verifier);
-        details::verify((int) $meta->id);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
         try {
-            details::verify((int) $meta->id);
+            details::verify((int) $meta->id, $this->seen((int) $meta->id));
             $this->fail('A verified evidence was verified again.');
         } catch (\moodle_exception $e) {
             $this->assertSame('alreadyverified', $e->errorcode);
         }
-        details::reject((int) $meta->id, 'On a second look, expired.');
+        details::reject((int) $meta->id, $this->seen((int) $meta->id), 'On a second look, expired.');
         try {
-            details::reject((int) $meta->id, 'Again.');
+            details::reject((int) $meta->id, $this->seen((int) $meta->id), 'Again.');
             $this->fail('A rejected evidence was rejected again.');
         } catch (\moodle_exception $e) {
             $this->assertSame('alreadyrejected', $e->errorcode);
         }
-        details::verify((int) $meta->id, 'A newer file.');
+        details::verify((int) $meta->id, $this->seen((int) $meta->id), 'A newer file.');
         $actions = array_column($this->trail((int) $meta->id), 0);
         $expected = [audit::ACTION_CREATED, audit::ACTION_VERIFIED, audit::ACTION_REJECTED, audit::ACTION_VERIFIED];
         $this->assertSame($expected, $actions);
@@ -392,9 +392,9 @@ final class details_test extends \advanced_testcase {
         $meta = $this->saved_by_worker();
         $this->setUser($this->verifier);
         if ($decision === meta::VERIFY_VERIFIED) {
-            details::verify((int) $meta->id);
+            details::verify((int) $meta->id, $this->seen((int) $meta->id));
         } else {
-            details::reject((int) $meta->id, 'Unreadable.');
+            details::reject((int) $meta->id, $this->seen((int) $meta->id), 'Unreadable.');
         }
 
         $editor = match ($actor) {
@@ -437,7 +437,7 @@ final class details_test extends \advanced_testcase {
         $this->assertSame([[audit::ACTION_CREATED, (int) $this->worker->id]], $this->trail((int) $meta->id));
 
         $this->setUser($this->verifier);
-        details::verify((int) $meta->id);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
         $verified = details::get((int) $meta->userevidenceid);
         $this->assertTrue(details::apply_edit_rule($verified, (int) $this->worker->id));
         $this->assertFalse(details::apply_edit_rule($verified, (int) $this->worker->id));
@@ -513,7 +513,7 @@ final class details_test extends \advanced_testcase {
         $this->setUser($this->verifier);
         foreach (['verify', 'reject'] as $method) {
             try {
-                details::$method((int) $meta->id, 'A note');
+                details::$method((int) $meta->id, $this->seen((int) $meta->id), 'A note');
                 $this->fail("A verifier without viewsensitive could $method sensitive details.");
             } catch (\moodle_exception $e) {
                 $this->assertSame('errorrestricted', $e->errorcode);
@@ -522,7 +522,7 @@ final class details_test extends \advanced_testcase {
         $this->assertSame(meta::VERIFY_PENDING, (int) details::get((int) $meta->userevidenceid)->verifystatus);
 
         $this->grant($this->verifier, ['local/evidencehub:viewsensitive']);
-        details::verify((int) $meta->id);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
         $this->assertSame(meta::VERIFY_VERIFIED, (int) details::get((int) $meta->userevidenceid)->verifystatus);
     }
 
@@ -568,7 +568,7 @@ final class details_test extends \advanced_testcase {
         foreach ([false, true] as $withviewsensitive) {
             $meta = $this->saved_by_worker();
             $this->setUser($this->verifier);
-            details::verify((int) $meta->id);
+            details::verify((int) $meta->id, $this->seen((int) $meta->id));
             if ($withviewsensitive) {
                 $this->grant($editor, ['local/evidencehub:viewsensitive']);
             }
@@ -629,18 +629,157 @@ final class details_test extends \advanced_testcase {
     }
 
     /**
-     * A decision writes its own columns only: details changed after the verifier's page loaded survive.
+     * A decision writes its own columns only, never the details.
      *
      * @return void
      */
     public function test_a_decision_writes_only_the_decision_columns(): void {
-        global $DB;
         $loaded = $this->saved_by_worker();
-        $DB->set_field('local_evidencehub_meta', 'issuer', 'Changed after the page loaded', ['id' => $loaded->id]);
         $this->setUser($this->verifier);
-        $decided = details::verify((int) $loaded->id);
-        $this->assertSame('Changed after the page loaded', $decided->issuer);
-        $this->assertSame(meta::VERIFY_VERIFIED, (int) $decided->verifystatus);
+        $decided = details::verify((int) $loaded->id, $this->seen((int) $loaded->id));
+        $changed = array_keys(array_diff_assoc((array) $decided, (array) $loaded));
+        $this->assertContains('verifystatus', $changed);
+        $this->assertSame(
+            [],
+            array_diff($changed, ['verifystatus', 'verifiedby', 'timeverified', 'verifynote', 'timemodified'])
+        );
+    }
+
+    /**
+     * What may change under a verifier who has the page open.
+     *
+     * @return array Case name => [what changes].
+     */
+    public static function changes_under_a_verifier(): array {
+        return [
+            'the details' => ['details'],
+            'the authenticity code alone' => ['authcode'],
+            'the name of the evidence' => ['name'],
+            'a file replaced under the same name' => ['file'],
+            'a link to one more competency' => ['link'],
+        ];
+    }
+
+    /**
+     * A decision is about what its verifier was shown: when the evidence changed since, verifying and rejecting are
+     * refused and nothing is decided. Shown the evidence again, the same verifier decides.
+     *
+     * @param string $change What the worker changes meanwhile.
+     * @return void
+     */
+    #[DataProvider('changes_under_a_verifier')]
+    public function test_a_decision_on_a_changed_evidence_is_refused(string $change): void {
+        $meta = $this->saved_by_worker();
+        $ue = new \core_competency\user_evidence((int) $meta->userevidenceid);
+        $file = [
+            'contextid' => \context_user::instance($this->worker->id)->id,
+            'component' => 'core_competency',
+            'filearea' => 'userevidence',
+            'itemid' => $ue->get('id'),
+            'filepath' => '/',
+            'filename' => 'certificate.pdf',
+        ];
+        $fs = get_file_storage();
+        $fs->create_file_from_string($file, 'The certificate the verifier opened');
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $competency = $generator->create_competency(['competencyframeworkid' => $generator->create_framework()->get('id')]);
+        $shown = $this->seen((int) $meta->id);
+        $this->assertSame($shown, $this->seen((int) $meta->id), 'Precondition: an unchanged evidence keeps its digest.');
+
+        $this->setUser($this->worker);
+        match ($change) {
+            'details' => details::save($ue, $this->details_data(['expirydate' => 20990115])),
+            'authcode' => details::save($ue, $this->details_data(['authcode' => 'X-1'])),
+            'name' => \core_competency\api::update_user_evidence((object) ['id' => $ue->get('id'), 'name' => 'Another']),
+            'file' => (function () use ($fs, $file): void {
+                $fs->delete_area_files($file['contextid'], $file['component'], $file['filearea'], $file['itemid']);
+                $fs->create_file_from_string($file, 'Another certificate');
+            })(),
+            'link' => \core_competency\api::create_user_evidence_competency($ue, (int) $competency->get('id')),
+        };
+
+        $this->setUser($this->verifier);
+        foreach (['verify', 'reject'] as $method) {
+            try {
+                details::$method((int) $meta->id, $shown, 'A note');
+                $this->fail("Could $method an evidence that changed since it was shown.");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('errorevidencechanged', $e->errorcode);
+            }
+        }
+        $this->assertSame(meta::VERIFY_PENDING, (int) details::get((int) $ue->get('id'))->verifystatus);
+        $this->assertNotContains(audit::ACTION_VERIFIED, array_column($this->trail((int) $meta->id), 0));
+
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
+        $this->assertSame(meta::VERIFY_VERIFIED, (int) details::get((int) $ue->get('id'))->verifystatus);
+    }
+
+    /**
+     * A decision that says nothing of what was shown is refused, even about an evidence with no digest of its own.
+     *
+     * @return void
+     */
+    public function test_a_decision_needs_what_was_shown(): void {
+        $meta = $this->saved_by_worker();
+        $this->setUser($this->verifier);
+        try {
+            details::verify((int) $meta->id, '');
+            $this->fail('Decided without saying what was shown.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('errorevidencechanged', $e->errorcode);
+        }
+        $this->assertFalse(details::is_current((object) ['id' => 0, 'userid' => $this->worker->id], ''));
+        $this->assertTrue(details::is_current($meta, $this->seen((int) $meta->id)));
+    }
+
+    /**
+     * Inside "Log in as" nobody decides: a manager who is the owner cannot verify their own evidence through a
+     * verifier's account, and the trail never names a verifier who did not decide. The verifier themselves can.
+     *
+     * @return void
+     */
+    public function test_nobody_decides_in_a_borrowed_session(): void {
+        $meta = $this->saved_by_worker();
+        $shown = $this->seen((int) $meta->id);
+        $this->setUser($this->worker);
+        $this->log_in_as($this->verifier);
+        $this->assertFalse(details::can_verify((int) $this->worker->id, $meta));
+        foreach (['verify', 'reject'] as $method) {
+            try {
+                details::$method((int) $meta->id, $shown, 'A note');
+                $this->fail("Could $method in a borrowed session.");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('cannotverifyloggedinas', $e->errorcode);
+            }
+        }
+        $this->assertSame(meta::VERIFY_PENDING, (int) details::get((int) $meta->userevidenceid)->verifystatus);
+        $this->assertCount(1, $this->trail((int) $meta->id));
+
+        $this->setUser($this->verifier);
+        $this->assertTrue(details::can_verify((int) $this->worker->id, $meta));
+        details::verify((int) $meta->id, $shown);
+        $this->assertSame(meta::VERIFY_VERIFIED, (int) details::get((int) $meta->userevidenceid)->verifystatus);
+    }
+
+    /**
+     * Keeping a decision while editing is deciding: an edit made through a verifier's borrowed account resets it,
+     * the same edit by the verifier keeps it.
+     *
+     * @return void
+     */
+    public function test_an_edit_in_a_borrowed_session_resets(): void {
+        $this->grant($this->verifier, ['moodle/competency:userevidencemanage']);
+        $meta = $this->saved_by_worker();
+        $ue = new \core_competency\user_evidence((int) $meta->userevidenceid);
+        $this->setUser($this->verifier);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
+        $kept = details::save($ue, $this->details_data(['issuer' => 'By the verifier']));
+        $this->assertSame(meta::VERIFY_VERIFIED, (int) $kept->verifystatus);
+
+        $this->setUser($this->worker);
+        $this->log_in_as($this->verifier);
+        $reset = details::save($ue, $this->details_data(['issuer' => 'By somebody else']));
+        $this->assertSame(meta::VERIFY_PENDING, (int) $reset->verifystatus);
     }
 
     /**
@@ -653,7 +792,7 @@ final class details_test extends \advanced_testcase {
         global $DB;
         $meta = $this->saved_by_worker();
         $this->setUser($this->verifier);
-        details::verify((int) $meta->id);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
         $stale = details::get((int) $meta->userevidenceid);
         $DB->set_field('local_evidencehub_meta', 'issuer', 'Newer', ['id' => $meta->id]);
 

@@ -63,6 +63,19 @@ export const Pager = ({labels, page, perpage, perpages, total, shown, narrow, on
     const from = total > 0 ? page * perpage + 1 : 0;
     const to = total > 0 ? from + shown - 1 : 0;
 
+    /**
+     * Previous or Next. With nowhere to go it says so and does nothing, and keeps the focus: a disabled button loses it,
+     * and the press that reaches the first or the last page is made on it.
+     *
+     * @param {string} label The text.
+     * @param {boolean} off Whether there is no such page.
+     * @param {number} to The page, from 0.
+     * @returns {object} The button.
+     */
+    const step = (label: string, off: boolean, to: number): ReactElement => (
+        <button type="button" aria-disabled={off || undefined} onClick={off ? undefined : () => onPage(to)}>{label}</button>
+    );
+
     let list: ReactElement[] = [];
     if (narrow) {
         list = [
@@ -96,9 +109,9 @@ export const Pager = ({labels, page, perpage, perpages, total, shown, narrow, on
             </span>
             {pages > 1 ? (
                 <nav className="local-evidencehub-rview-pager" aria-label={labels.pages}>
-                    <button type="button" disabled={current === 1} onClick={() => onPage(page - 1)}>{labels.previous}</button>
+                    {step(labels.previous, current === 1, page - 1)}
                     {list}
-                    <button type="button" disabled={current === pages} onClick={() => onPage(page + 1)}>{labels.next}</button>
+                    {step(labels.next, current === pages, page + 1)}
                 </nav>
             ) : null}
             <span className="local-evidencehub-rview-perpage">

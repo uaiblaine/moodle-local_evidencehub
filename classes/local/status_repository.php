@@ -17,6 +17,7 @@
 namespace local_evidencehub\local;
 
 use core_competency\api;
+use core_competency\competency;
 use core_competency\evidence;
 use local_evidencehub\event\validity_status_changed;
 use local_evidencehub\task\recompute_scope;
@@ -33,8 +34,11 @@ final class status_repository {
     /** @var string The table of the materialised statuses. */
     public const string TABLE = 'local_evidencehub_status';
 
-    /** @var int How many pairs one query of a scope reads before they are recomputed. */
+    /** @var int How many due rows one query reads before they are recomputed. */
     public const int CHUNK = 500;
+
+    /** @var int How many workers of a scope one step reads the pairs of before they are recomputed. */
+    public const int WORKERS = 100;
 
     /** @var int Seconds a recomputation waits for another one of the same user. */
     private const int LOCK_TIMEOUT = 5;
@@ -85,7 +89,8 @@ final class status_repository {
     /**
      * Recompute one pair now, or, when another recomputation of the user holds the lock, queue it.
      *
-     * For observers: the event that asked for it must not lose the recomputation to a busy lock.
+     * For observers, which run once their event's transaction committed (db/events.php): the lock then covers the
+     * recomputation's own commit. The event that asked for it must not lose the recomputation to a busy lock.
      * Any other failure is thrown, for the caller (core's event manager) to handle.
      *
      * @param int $userid The worker.
@@ -101,7 +106,7 @@ final class status_repository {
             }
             $task = new recompute_scope();
             $task->set_custom_data(['userid' => $userid, 'competencyid' => $competencyid]);
-            \core\task\manager::queue_adhoc_task($task, true);
+            task_queue::once($task);
         }
     }
 
@@ -138,7 +143,7 @@ final class status_repository {
     public static function recompute_competency(int $competencyid): void {
         $task = new recompute_scope();
         $task->set_custom_data(['competencyid' => $competencyid]);
-        \core\task\manager::queue_adhoc_task($task, true);
+        task_queue::once($task);
     }
 
     /**
@@ -150,38 +155,48 @@ final class status_repository {
     public static function recompute_framework(int $frameworkid): void {
         $task = new recompute_scope();
         $task->set_custom_data(['frameworkid' => $frameworkid]);
-        \core\task\manager::queue_adhoc_task($task, true);
+        task_queue::once($task);
     }
 
     /**
-     * Recompute every pair that may have a status, of the whole site or of a scope, in chunks.
+     * Recompute every pair that may have a status, of the whole site or of a scope, a range of workers at a time.
      *
      * A pair may have a status when an evidence is linked, when a row is stored, or when the user
-     * competency is proficient under a policy that counts ratings. The scope is read one chunk at a
-     * time, after the last pair done, so the rows the recomputation writes or removes never shift it.
+     * competency is proficient under a policy that counts ratings. The scope is read a range of workers at a
+     * time, after the last worker done, so the rows the recomputation writes or removes never shift it, and
+     * no step reads the pairs of the others again.
      *
      * @param int|null $competencyid Only this competency, or null.
      * @param int|null $frameworkid Only the competencies of this framework, or null.
+     * @param int $after Only workers with a higher id: where an interrupted run stopped.
+     * @param callable|null $done fn(int $userid): void, told the last worker done after each step.
      * @return array Counts: pairs (visited), stored (with a row afterwards), failed (any error, traced).
      */
-    public static function recompute_pairs(?int $competencyid = null, ?int $frameworkid = null): array {
+    public static function recompute_pairs(
+        ?int $competencyid = null,
+        ?int $frameworkid = null,
+        int $after = 0,
+        ?callable $done = null
+    ): array {
         global $DB;
-        [$pairsql, $params] = self::pairs_sql($competencyid, $frameworkid);
-        $sql = "SELECT p.userid, p.competencyid
-                  FROM ($pairsql) p
-                 WHERE p.userid > :afteruser OR (p.userid = :sameuser AND p.competencyid > :aftercompetency)
-              ORDER BY p.userid, p.competencyid";
         $counts = ['pairs' => 0, 'stored' => 0, 'failed' => 0];
-        $after = [0, 0];
-        do {
-            $chunk = [];
-            $page = $params + ['afteruser' => $after[0], 'sameuser' => $after[0], 'aftercompetency' => $after[1]];
-            $rs = $DB->get_recordset_sql($sql, $page, 0, self::CHUNK);
+        while (($upto = self::last_worker_of_step($competencyid, $frameworkid, $after)) !== null) {
+            [$sources, $params] = self::pair_sources($competencyid, $frameworkid, $after, $upto);
+            $selects = array_map(
+                fn(array $source): string => "SELECT {$source['user']} AS userid, {$source['competency']} AS competencyid
+                                                {$source['body']}",
+                $sources
+            );
+            $rs = $DB->get_recordset_sql(
+                'SELECT p.userid, p.competencyid FROM (' . implode(' UNION ', $selects) . ') p ORDER BY p.userid, p.competencyid',
+                $params
+            );
+            $pairs = [];
             foreach ($rs as $pair) {
-                $chunk[] = [(int) $pair->userid, (int) $pair->competencyid];
+                $pairs[] = [(int) $pair->userid, (int) $pair->competencyid];
             }
             $rs->close();
-            foreach ($chunk as [$userid, $competency]) {
+            foreach ($pairs as [$userid, $competency]) {
                 $counts['pairs']++;
                 try {
                     $counts['stored'] += (int) (self::recompute($userid, $competency) !== null);
@@ -190,14 +205,83 @@ final class status_repository {
                     $counts['failed']++;
                     self::trace_failure($userid, $competency, $e);
                 }
-                $after = [$userid, $competency];
             }
-        } while (count($chunk) === self::CHUNK);
+            $after = $upto;
+            if ($done !== null) {
+                $done($after);
+            }
+        }
         return $counts;
     }
 
     /**
+     * The last worker of the next step of a scope: the highest of the next WORKERS ids after one.
+     *
+     * Each source answers with its own next ids, from its index: the lowest of them all are the scope's.
+     *
+     * @param int|null $competencyid Only this competency, or null.
+     * @param int|null $frameworkid Only the competencies of this framework, or null.
+     * @param int $after The last worker done.
+     * @return int|null The worker, or null when none is left.
+     */
+    private static function last_worker_of_step(?int $competencyid, ?int $frameworkid, int $after): ?int {
+        global $DB;
+        [$sources, $params] = self::pair_sources($competencyid, $frameworkid, $after, null);
+        $next = [];
+        foreach ($sources as $source) {
+            $rs = $DB->get_recordset_sql(
+                "SELECT DISTINCT {$source['user']} AS userid {$source['body']} ORDER BY {$source['user']}",
+                $params,
+                0,
+                self::WORKERS
+            );
+            foreach ($rs as $record) {
+                $next[(int) $record->userid] = true;
+            }
+            $rs->close();
+        }
+        if (!$next) {
+            return null;
+        }
+        ksort($next);
+        $step = array_slice(array_keys($next), 0, self::WORKERS);
+        return end($step);
+    }
+
+    /**
+     * A stored status as it stands now: the row itself, or, when its own transition is due and no task has reached it
+     * yet, a copy worked out again without writing anything.
+     *
+     * For the readers of one worker's statuses that state a verdict or a date (the readiness service, a dossier, its
+     * verification page, the worker's pages): a stored "compliant" is wrong from the midnight after its expiry until
+     * {@see self::recompute_due()} rewrites it. The readers of a whole template's pairs, in SQL, wait for the task.
+     *
+     * A covering status past its expiry is due whatever its transition says: a recomputation that failed put the
+     * transition off. A row that is not due costs no query.
+     *
+     * @param \stdClass $row A status row: userid, competencyid, status, effectiveexpiry and nexttransition are read.
+     * @return \stdClass|null The row, or its copy with status, metaid, effectiveexpiry, evidencecount, issensitive,
+     *     nexttransition and timemodified as of now; null when nothing proves the competency any more.
+     */
+    public static function as_of_now(\stdClass $row): ?\stdClass {
+        $now = \core\di::get(\core\clock::class)->time();
+        $covering = in_array((int) $row->status, [status::STATUS_VALID, status::STATUS_DUE, status::STATUS_CRITICAL], true);
+        $lapsed = $covering && $row->effectiveexpiry !== null && (int) $row->effectiveexpiry < self::site_day($now);
+        $due = $row->nexttransition !== null && (int) $row->nexttransition <= $now;
+        if (!$due && !$lapsed) {
+            return $row;
+        }
+        [, $result] = self::compute((int) $row->userid, (int) $row->competencyid, $now);
+        if ($result === null || $result->status === null) {
+            return null;
+        }
+        return (object) (self::columns($result, $now) + (array) $row);
+    }
+
+    /**
      * Recompute the rows whose status changes by itself by now, oldest first, at most one chunk.
+     *
+     * The task calls it until nothing is due ({@see \local_evidencehub\task\evaluate_validity}).
      *
      * A row that fails counts toward the chunk and has its transition put off by an hour, so rows
      * that keep failing never fill every run's chunk and starve the others.
@@ -250,15 +334,18 @@ final class status_repository {
     }
 
     /**
-     * The (userid, competencyid) pairs that may have a status, as a UNION of three portable queries.
+     * Where the (userid, competencyid) pairs that may have a status are read from, for a range of workers.
      *
      * @param int|null $competencyid Only this competency, or null.
      * @param int|null $frameworkid Only the competencies of this framework, or null.
-     * @return array [sql, params].
+     * @param int $after Only workers after this one.
+     * @param int|null $upto Only workers up to this one, or null.
+     * @return array [list of sources: user and competency (its columns) and body (from FROM on), params of all].
      */
-    private static function pairs_sql(?int $competencyid, ?int $frameworkid): array {
+    private static function pair_sources(?int $competencyid, ?int $frameworkid, int $after, ?int $upto): array {
         $params = ['defaultkind' => policy::KIND_TECHNICAL, 'regulatory' => policy::KIND_REGULATORY];
         $filters = [];
+        $workers = ['linked' => 'ue', 'stored' => 's', 'rated' => 'uc'];
         foreach (['linked' => 'uec', 'stored' => 's', 'rated' => 'uc'] as $name => $alias) {
             if ($competencyid !== null) {
                 $filters[$name] = " AND $alias.competencyid = :{$name}competency";
@@ -270,24 +357,39 @@ final class status_repository {
             } else {
                 $filters[$name] = '';
             }
+            $filters[$name] .= " AND {$workers[$name]}.userid > :{$name}after";
+            $params[$name . 'after'] = $after;
+            if ($upto !== null) {
+                $filters[$name] .= " AND {$workers[$name]}.userid <= :{$name}upto";
+                $params[$name . 'upto'] = $upto;
+            }
         }
-        $sql = "SELECT ue.userid, uec.competencyid
-                  FROM {competency_userevidencecomp} uec
+        $sources = [
+            [
+                'user' => 'ue.userid',
+                'competency' => 'uec.competencyid',
+                'body' => "FROM {competency_userevidencecomp} uec
                   JOIN {competency_userevidence} ue ON ue.id = uec.userevidenceid
-                 WHERE 1 = 1{$filters['linked']}
-                 UNION
-                SELECT s.userid, s.competencyid
-                  FROM {" . self::TABLE . "} s
-                 WHERE 1 = 1{$filters['stored']}
-                 UNION
-                SELECT uc.userid, uc.competencyid
-                  FROM {competency_usercomp} uc
+                 WHERE 1 = 1{$filters['linked']}",
+            ],
+            [
+                'user' => 's.userid',
+                'competency' => 's.competencyid',
+                'body' => "FROM {" . self::TABLE . "} s
+                 WHERE 1 = 1{$filters['stored']}",
+            ],
+            [
+                'user' => 'uc.userid',
+                'competency' => 'uc.competencyid',
+                'body' => "FROM {competency_usercomp} uc
                   JOIN {competency} c ON c.id = uc.competencyid
              LEFT JOIN {" . policy::TABLE . "} pc ON pc.frameworkid = c.competencyframeworkid AND pc.competencyid = c.id
              LEFT JOIN {" . policy::TABLE . "} pf ON pf.frameworkid = c.competencyframeworkid AND pf.competencyid = 0
                  WHERE uc.proficiency = 1
-                       AND COALESCE(pc.kind, pf.kind, :defaultkind) <> :regulatory{$filters['rated']}";
-        return [$sql, $params];
+                       AND COALESCE(pc.kind, pf.kind, :defaultkind) <> :regulatory{$filters['rated']}",
+            ],
+        ];
+        return [$sources, $params];
     }
 
     /**
@@ -327,14 +429,7 @@ final class status_repository {
         $now = \core\di::get(\core\clock::class)->time();
         $existing = $DB->get_record(self::TABLE, ['userid' => $userid, 'competencyid' => $competencyid]);
         $from = $existing ? (int) $existing->status : null;
-        $frameworkid = $DB->get_field('competency', 'competencyframeworkid', ['id' => $competencyid]);
-        $policy = null;
-        $result = null;
-        if ($frameworkid !== false) {
-            $policy = policy::resolve($competencyid, (int) $frameworkid);
-            [$candidates, $proficient] = self::candidates($userid, $competencyid, $policy);
-            $result = validity_calculator::calculate($candidates, $policy, self::site_day($now), $proficient);
-        }
+        [$policy, $result] = self::compute($userid, $competencyid, $now);
         if ($result === null || $result->status === null) {
             if ($existing) {
                 $DB->delete_records(self::TABLE, ['id' => $existing->id]);
@@ -342,17 +437,7 @@ final class status_repository {
             return [null, null, $from, $existing !== false, $existing !== false];
         }
 
-        $row = (object) [
-            'userid' => $userid,
-            'competencyid' => $competencyid,
-            'status' => $result->status,
-            'metaid' => $result->metaid,
-            'effectiveexpiry' => $result->effectiveexpiry,
-            'evidencecount' => $result->evidencecount,
-            'issensitive' => self::deciding_is_sensitive($result->metaid),
-            'nexttransition' => $result->nexttransition === null ? null : self::site_midnight($result->nexttransition),
-            'timemodified' => $now,
-        ];
+        $row = (object) (['userid' => $userid, 'competencyid' => $competencyid] + self::columns($result, $now));
         $changed = $from !== $result->status;
         // A new row is always a change ($from is null), so issensitive is read only from a stored row.
         $counted = $changed || (int) $existing->issensitive !== $row->issensitive;
@@ -380,6 +465,44 @@ final class status_repository {
             self::log($row, $policy, $result);
         }
         return [$result, $row, $from, $counted, $reportchanged];
+    }
+
+    /**
+     * Work out the validity of one pair from what is stored now, writing nothing.
+     *
+     * @param int $userid The worker.
+     * @param int $competencyid The competency.
+     * @param int $now The current time.
+     * @return array [the effective policy or null, validity or null]; both null when the competency is gone.
+     */
+    private static function compute(int $userid, int $competencyid, int $now): array {
+        global $DB;
+        $frameworkid = $DB->get_field('competency', 'competencyframeworkid', ['id' => $competencyid]);
+        if ($frameworkid === false) {
+            return [null, null];
+        }
+        $policy = policy::resolve($competencyid, (int) $frameworkid);
+        [$candidates, $proficient] = self::candidates($userid, $competencyid, $policy);
+        return [$policy, validity_calculator::calculate($candidates, $policy, self::site_day($now), $proficient)];
+    }
+
+    /**
+     * The columns of the status row that a result decides.
+     *
+     * @param validity $result The result, with a status.
+     * @param int $now The current time.
+     * @return array Column => value.
+     */
+    private static function columns(validity $result, int $now): array {
+        return [
+            'status' => $result->status,
+            'metaid' => $result->metaid,
+            'effectiveexpiry' => $result->effectiveexpiry,
+            'evidencecount' => $result->evidencecount,
+            'issensitive' => self::deciding_is_sensitive($result->metaid),
+            'nexttransition' => $result->nexttransition === null ? null : self::site_midnight($result->nexttransition),
+            'timemodified' => $now,
+        ];
     }
 
     /**
@@ -447,7 +570,7 @@ final class status_repository {
 
     /**
      * The candidates of one pair under its policy: every linked evidence and, when the policy
-     * counts ratings and the user competency is proficient, its latest rating.
+     * counts ratings and the user competency is proficient, its latest proficient rating.
      *
      * @param int $userid The worker.
      * @param int $competencyid The competency.
@@ -477,17 +600,16 @@ final class status_repository {
             );
         }
 
-        $sql = "SELECT uc.id, uc.proficiency,
-                       (SELECT MAX(e.timecreated)
-                          FROM {" . evidence::TABLE . "} e
-                         WHERE e.usercompetencyid = uc.id AND e.grade IS NOT NULL) AS ratedat
-                  FROM {competency_usercomp} uc
-                 WHERE uc.userid = :userid AND uc.competencyid = :competencyid";
-        $usercompetency = $DB->get_record_sql($sql, ['userid' => $userid, 'competencyid' => $competencyid]);
+        $usercompetency = $DB->get_record(
+            'competency_usercomp',
+            ['userid' => $userid, 'competencyid' => $competencyid],
+            'id, grade, proficiency'
+        );
         $proficient = $usercompetency && !empty($usercompetency->proficiency);
+        $ratedat = $proficient ? self::rated_at($usercompetency, $competencyid) : null;
         // The calculator decides which kinds count it: a regulatory policy never does.
-        if ($proficient && $usercompetency->ratedat !== null) {
-            $issue = self::site_day((int) $usercompetency->ratedat);
+        if ($ratedat !== null) {
+            $issue = self::site_day($ratedat);
             $months = (int) $policy->cyclemonths;
             $candidates[] = new candidate(
                 source: candidate::SOURCE_RATING,
@@ -500,6 +622,38 @@ final class status_repository {
             );
         }
         return [$candidates, $proficient];
+    }
+
+    /**
+     * When a proficient user competency was last given a proficient rating.
+     *
+     * A rating in the history is not always the one in force: a course that does not push its ratings to the plans
+     * leaves the user competency as it was and still writes its row, so a "not competent" given there must not renew
+     * an older proficient rating. Only a grade that the competency's scale counts as proficient dates the rating, or
+     * the grade in force itself, whatever the scale says of it today.
+     *
+     * @param \stdClass $usercompetency The user competency: id and grade are read.
+     * @param int $competencyid The competency.
+     * @return int|null The time, or null when its history holds no such rating.
+     */
+    private static function rated_at(\stdClass $usercompetency, int $competencyid): ?int {
+        global $DB;
+        $latest = $DB->get_records_sql_menu(
+            "SELECT e.grade, MAX(e.timecreated) AS ratedat
+               FROM {" . evidence::TABLE . "} e
+              WHERE e.usercompetencyid = :usercompetencyid AND e.grade IS NOT NULL
+           GROUP BY e.grade",
+            ['usercompetencyid' => $usercompetency->id]
+        );
+        $competency = $latest ? new competency($competencyid) : null;
+        $times = [];
+        foreach ($latest as $grade => $time) {
+            $inforce = $usercompetency->grade !== null && (int) $usercompetency->grade === (int) $grade;
+            if ($inforce || $competency->get_proficiency_of_grade((int) $grade)) {
+                $times[] = (int) $time;
+            }
+        }
+        return $times ? max($times) : null;
     }
 
     /**

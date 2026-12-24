@@ -686,4 +686,81 @@ final class pair_drawer_test extends \advanced_testcase {
         $this->assertStringContainsString('Smith &amp; Sons', $html);
         $this->assertStringNotContainsString('&amp;amp;', $html);
     }
+
+    /**
+     * Each evidence the viewer may decide on carries the digest of what the drawer shows, on its button; the viewer
+     * who may not decide gets none.
+     *
+     * @return void
+     */
+    public function test_the_verify_button_carries_the_digest(): void {
+        global $DB;
+        $evidence = $this->linked([], 'Recycling 2025');
+        $this->recompute();
+        $this->setUser($this->viewer(self::READER));
+        $this->assertSame('', $this->export()['byid'][$evidence->userevidenceid]['digest']);
+
+        $this->setUser($this->viewer(array_merge(self::READER, ['local/evidencehub:verify'])));
+        $data = $this->export();
+        $digest = \local_evidencehub\local\details::digest(
+            $DB->get_record('local_evidencehub_meta', ['id' => $evidence->metaid], '*', MUST_EXIST)
+        );
+        $this->assertSame(64, strlen($digest));
+        $this->assertSame($digest, $data['byid'][$evidence->userevidenceid]['digest']);
+        $this->assertMatchesRegularExpression(
+            '~<button[^>]*data-action="verify"[^>]*data-digest="' . $digest . '"~',
+            $this->render($data)
+        );
+    }
+
+    /**
+     * The drawer states the pair as of today: past its expiry it reads expired before the task rewrites the status.
+     *
+     * @return void
+     */
+    public function test_the_status_is_of_today(): void {
+        $this->linked(['issuedate' => 20250101, 'expirydate' => 20260615], 'Recycling 2025');
+        $this->recompute();
+        $this->setUser($this->viewer(self::READER));
+        $this->assertSame(status::STATUS_CRITICAL, $this->export()['status']['code']);
+        $this->mock_clock_with_frozen((new \DateTimeImmutable('2026-06-16', new \DateTimeZone('UTC')))->getTimestamp());
+        $this->assertSame(status::STATUS_EXPIRED, $this->export()['status']['code']);
+    }
+
+    /**
+     * Each action's name says which evidence it acts on, its own text first.
+     *
+     * @return void
+     */
+    public function test_each_action_names_its_evidence(): void {
+        $this->linked([], 'Fish & chips');
+        $this->linked([], 'Recycling 2025');
+        $this->recompute();
+        $this->setAdminUser();
+        $html = $this->render($this->export());
+        foreach (['verify' => 'Verify or reject', 'edit' => 'Edit details'] as $action => $text) {
+            preg_match_all('~<button[^>]*data-action="' . $action . '"[^>]*aria-label="([^"]*)"~', $html, $matches);
+            $this->assertEqualsCanonicalizing(["$text: Fish &amp; chips", "$text: Recycling 2025"], $matches[1]);
+        }
+    }
+
+    /**
+     * The trail is read by its owner, whose index keeps the read off a scan of the whole table.
+     *
+     * @return void
+     */
+    public function test_the_trail_is_read_by_its_owner(): void {
+        global $DB;
+        $evidence = $this->linked([], 'Recycling 2025');
+        $this->recompute();
+        $row = ['metaid' => $evidence->metaid, 'userevidenceid' => $evidence->userevidenceid, 'userid' => $this->worker->id,
+            'action' => 'created', 'timecreated' => time()];
+        $DB->insert_record('local_evidencehub_audit', (object) ($row + ['relateduserid' => $this->worker->id]));
+        // No writer makes this row: it shows which column the read is narrowed by.
+        $DB->insert_record('local_evidencehub_audit', (object) ($row + ['relateduserid' => 0]));
+        $this->setAdminUser();
+        $this->assertCount(1, $this->export()['audit']);
+        $indexed = array_map(fn(array $index): string => $index['columns'][0], $DB->get_indexes('local_evidencehub_audit'));
+        $this->assertContains('relateduserid', $indexed);
+    }
 }

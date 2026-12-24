@@ -28,6 +28,7 @@ use core_reportbuilder\system_report;
 use core_reportbuilder\system_report_factory;
 use core_user\fields;
 use local_evidencehub\local\details;
+use local_evidencehub\local\formatted_name;
 use local_evidencehub\local\hub_access;
 use local_evidencehub\local\hub_query;
 use local_evidencehub\local\hub_scope;
@@ -685,12 +686,15 @@ class hub_pairs extends system_report {
      * Read for the context in hand even before {@see self::can_view()} refuses it: the list is the
      * hub's own rule ({@see hub_access::cohorts()}), and a refused report reads no row.
      *
-     * @return array Cohort id => name, escaped for the filter form.
+     * The names are formatted as they are read, not here: every page of the list builds this filter, whose rule needs
+     * the ids alone, on a site that may have thousands of cohorts.
+     *
+     * @return array Cohort id => name, a {@see formatted_name} escaped for the filter form.
      */
     private function cohort_options(): array {
         $options = [];
         foreach (hub_access::cohorts($this->get_context()) as $cohort) {
-            $options[$cohort->id] = format_string($cohort->name, true, ['context' => $this->get_context()]);
+            $options[$cohort->id] = new formatted_name($cohort->name, $this->get_context());
         }
         return $options;
     }

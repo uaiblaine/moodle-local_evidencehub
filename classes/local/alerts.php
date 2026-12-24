@@ -137,8 +137,8 @@ final class alerts {
      *
      * Queued, not sent: the plugin's own form updates the core evidence (which resets a decided row) and
      * then saves the details, inside one transaction and before it links the competency. The task runs
-     * after the commit, sees the links, and core keeps one queued task per evidence, so the two entries
-     * into pending of one save make one request.
+     * after the commit, sees the links, and one task per evidence waits at a time ({@see task_queue::once()}), so
+     * the two entries into pending of one save make one request.
      *
      * @param int $metaid The meta row.
      * @return void
@@ -146,7 +146,7 @@ final class alerts {
     public static function request_verification(int $metaid): void {
         $task = new send_verification_request();
         $task->set_custom_data(['metaid' => $metaid]);
-        \core\task\manager::queue_adhoc_task($task, true);
+        task_queue::once($task);
     }
 
     /**

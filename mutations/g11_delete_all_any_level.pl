@@ -1,1 +1,3 @@
-s/if \(\$context->contextlevel == CONTEXT_USER\) \{\n(\s*static::delete_worker\(\(int\) \$context->instanceid\);\n\s*\}\n\s*\}\n\n\s*\/\*\*\n\s*\* Delete the user's data)/if (true) {\n$1/s;
+s/if \(\$context->contextlevel == CONTEXT_USER\) \{
+            static::delete_worker\(/if (\$context->contextlevel != CONTEXT_SYSTEM) {
+            static::delete_worker(/;

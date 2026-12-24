@@ -24,12 +24,14 @@
 
     Data attributes required for JS:
     * data-action="edit|complete|verify", data-id (core evidence id, or meta id for verify)
+    * data-digest (verify) - What the verifier is shown, compared again when they decide
 
     Context variables required for this template:
     * id, name, viewurl - The core evidence.
     * canedit, cancomplete, canverify - The actions offered.
+    * editlabel, completelabel, decidelabel, linklabel - The names of the actions, with the evidence in them.
     * hasdetails - Whether validity details exist; then metaid, typename, restricted, and unless
-      restricted statelabel, badgeclass, decidedby, issuedate, expirydate, noexpiry, issuer, hours,
+      restricted digest (with canverify), statelabel, badgeclass, decidedby, issuedate, expirydate, noexpiry, issuer, hours,
       authcode and note.
     * hascompetencies, competencies - The linked competencies: name, statuslabel, badgeclass and,
       unless restricted, expiry (the worker's effective expiry of that competency) and expirylabel (the
@@ -44,7 +46,12 @@
         "hasdetails": true,
         "cancomplete": false,
         "canverify": true,
+        "editlabel": "Edit: Occupational health certificate",
+        "completelabel": "Complete details: Occupational health certificate",
+        "decidelabel": "Verify or reject: Occupational health certificate",
+        "linklabel": "Link competencies: Occupational health certificate",
         "metaid": 4,
+        "digest": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         "typename": "Occupational health certificate (ASO)",
         "restricted": false,
         "statelabel": "Rejected",
@@ -120,15 +127,15 @@
         {{/hascompetencies}}
         <div class="d-flex flex-wrap local-evidencehub-actions">
             {{#canedit}}
-            <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="edit" data-id="{{id}}">{{#str}} actionedit, local_evidencehub {{/str}}</button>
+            <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="edit" data-id="{{id}}" aria-label="{{editlabel}}">{{#str}} actionedit, local_evidencehub {{/str}}</button>
             {{/canedit}}
             {{#cancomplete}}
-            <button type="button" class="btn btn-primary btn-sm me-2 mb-1" data-action="complete" data-id="{{id}}">{{#str}} actioncomplete, local_evidencehub {{/str}}</button>
+            <button type="button" class="btn btn-primary btn-sm me-2 mb-1" data-action="complete" data-id="{{id}}" aria-label="{{completelabel}}">{{#str}} actioncomplete, local_evidencehub {{/str}}</button>
             {{/cancomplete}}
             {{#canverify}}
-            <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="verify" data-id="{{metaid}}">{{#str}} actionverify, local_evidencehub {{/str}}</button>
+            <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="verify" data-id="{{metaid}}" data-digest="{{digest}}" aria-label="{{decidelabel}}">{{#str}} actionverify, local_evidencehub {{/str}}</button>
             {{/canverify}}
-            <a class="btn btn-link btn-sm mb-1" href="{{viewurl}}">{{#str}} actionlink, local_evidencehub {{/str}}</a>
+            <a class="btn btn-link btn-sm mb-1" href="{{viewurl}}" aria-label="{{linklabel}}">{{#str}} actionlink, local_evidencehub {{/str}}</a>
         </div>
     </div>
 </div>

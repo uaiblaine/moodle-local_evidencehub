@@ -247,7 +247,7 @@ class hub_report_view implements renderable, templatable {
             'selectrow' => get_string('hubselectrow', 'local_evidencehub'),
             'show' => get_string('reportviewshow', 'local_evidencehub'),
             'showcount' => get_string('reportviewshowcount', 'local_evidencehub'),
-            'showpairs' => get_string('reportviewshowpairs', 'local_evidencehub'),
+            'showpairsof' => get_string('reportviewshowpairsof', 'local_evidencehub'),
             'table' => get_string('reportviewtable', 'local_evidencehub'),
             'view' => get_string('reportviewview', 'local_evidencehub'),
             'viewauto' => get_string('reportviewviewauto', 'local_evidencehub'),

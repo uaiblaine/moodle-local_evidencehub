@@ -37,7 +37,8 @@ timestamp, `timemodified` is when the row was last computed).
   null, `alert1` 60, `alert2` 30, `gracedays` 0, `cyclemonths` 0, `onexpiry` log. A resolved
   policy says which row it came from (`source`: competency, framework, default).
 - Kind defaults applied when an administrator creates a row (the form's defaults, not the
-  resolver): regulatory → `requireverified` 1; technical and behavioural → 0 (D4).
+  resolver): regulatory → `requireverified` 1; technical and behavioural → 0 (D4). Since 2026100529 an override
+  only adds the default to the framework's own value, and never clears it.
 - Validation (form and `policy::save()`): `alert1 ≥ alert2 ≥ 0`; `gracedays`, `cyclemonths`,
   `minhours` ≥ 0; a behavioural policy needs `cyclemonths > 0` or says "never expires"
   explicitly (`cyclemonths = 0` accepted, documented as never).
@@ -56,8 +57,8 @@ No DB, no globals, no clock: everything comes in.
   - Evidence candidates come from every core evidence linked to the competency and owned by the
     user, with or without a meta row (without: `complete` false).
   - A rating candidate exists when the policy kind is technical or behavioural and the user
-    competency is proficient: `issue` = the day of the latest rating (`competency_evidence` row
-    with a grade) in site timezone, `expiry` = `issue + cyclemonths` (month clamp,
+    competency is proficient: `issue` = the day of the latest proficient rating (`competency_evidence` row
+    whose grade the scale counts as proficient, or the grade in force) in site timezone, `expiry` = `issue + cyclemonths` (month clamp,
     `meta::add_months()`) when `cyclemonths > 0`, else null. Behavioural policies count ONLY the
     rating candidate; regulatory policies NEVER count a rating.
 - Counted set `E`: complete, verified if `requireverified`, `hours ≥ minhours` if set; for a
@@ -108,7 +109,8 @@ No DB, no globals, no clock: everything comes in.
 
 ### Observers (`db/events.php` → `classes/observer.php`, extending S2's)
 
-Every observer only decides WHAT to recompute and calls the repository.
+Every observer only decides WHAT to recompute and calls the repository. Since 2026100529 those observers are external:
+they run once the transaction that raised the event committed.
 
 - `\core\event\competency_evidence_created`: read the evidence row; when its `desccomponent` is
   `local_evidencehub` → do nothing (our own log write, or the loop never ends); when its
@@ -130,12 +132,13 @@ Every observer only decides WHAT to recompute and calls the repository.
 
 ### Tasks (`db/tasks.php`, `classes/task/`)
 
-- `evaluate_validity` (scheduled, hourly at a fixed minute): status rows with
-  `nexttransition <= time()`, oldest first, in chunks of 500 per run (a cap so one run stays
-  short), each through `recompute()`.
+- `evaluate_validity` (scheduled, hourly at a fixed minute; since 2026100529 every five minutes, chunk after chunk
+  until nothing is due or five minutes passed): status rows with
+  `nexttransition <= time()`, oldest first, in chunks of 500, each through `recompute()`.
 - `reconcile_validity` (scheduled, weekly, Sunday 03:xx): every pair that has a linked evidence,
   a status row, or (for competencies whose resolved policy counts ratings) a proficient user
-  competency, recomputed in chunks; it heals a missed event. It reports counts through `mtrace`.
+  competency, recomputed in chunks; it heals a missed event. It reports counts through `mtrace`. Since 2026100529 a
+  chunk is a range of 100 workers, and a killed run is resumed after the last one done (`reconcileafter`).
 - `recompute_scope` (ad hoc, custom data `competencyid` or `frameworkid`): queued by a policy
   change; recomputes the scope's pairs (the same pair query as reconcile, filtered).
 - One lang string per task.

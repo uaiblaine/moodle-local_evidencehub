@@ -619,4 +619,32 @@ final class verify_page_test extends \advanced_testcase {
         global $PAGE;
         return $PAGE->get_renderer('core');
     }
+
+    /**
+     * Today's status is today's: a pair past its expiry reads expired although no task has rewritten its row, and a
+     * pair nothing proves any more reads as missing.
+     *
+     * @return void
+     */
+    public function test_the_live_status_is_of_today(): void {
+        global $DB;
+        $DB->delete_records('local_evidencehub_status', ['competencyid' => $this->plain]);
+        $this->setAdminUser();
+        $yesterday = \local_evidencehub\local\meta::add_days(\local_evidencehub\local\status_repository::site_day(time()), -1);
+        $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_evidence([
+            'userid' => $this->worker->id,
+            'competencyid' => $this->plain,
+            'issuedate' => 20250101,
+            'expirydate' => $yesterday,
+        ]);
+        $pair = ['userid' => $this->worker->id, 'competencyid' => $this->plain];
+        $DB->set_field('local_evidencehub_status', 'status', status::STATUS_CRITICAL, $pair);
+        $this->setUser(null);
+        $live = fn(): string => (new verify_page($this->dossier, true, true))
+            ->export_for_template($this->get_renderer())['competencies'][0]['livelabel'];
+        $this->assertSame(status::label(status::STATUS_EXPIRED), $live());
+
+        $DB->delete_records('competency_userevidencecomp', ['competencyid' => $this->plain]);
+        $this->assertSame(status::effective_label(status::EFFECTIVE_MISSING), $live());
+    }
 }

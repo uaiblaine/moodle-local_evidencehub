@@ -40,6 +40,7 @@ No schema change.
 - **Cells**: the effective status (S4's codes) as a coloured square with its label in
   `visually-hidden` text and a short visible text: days left for due/critical, days since for
   expired, nothing for valid, "—" for missing, a lock glyph for restricted (no number: S4's rule).
+  Since 2026100529 every status also has a sign of its own, in the cell and in the legend (`hub_matrix_page::mark()`).
   Each cell is a button opening S5's drawer for that pair (`aria-label` "<worker>: <competency>,
   <status>"). Colours from S3's `status::effective_badge_class()`, text colour stated.
 - **The first column** (the worker, with the selection checkbox and the identity fields the page

@@ -56,6 +56,11 @@ class build_dossier_export extends \core\task\adhoc_task {
      * log, its code to the site's log ({@see dossier_export_failed}). Once the export is committed
      * done, nothing that follows (the event, the message) can turn it failed: such a failure is traced.
      *
+     * Core runs the task again only when its process died, and holds the task's lock while it runs: an export found
+     * running was being built by a process that is gone. It fails, rather than being built again, since what killed
+     * the first build may kill every other. One found done died before its task ended: it is announced, a second time
+     * at worst.
+     *
      * @return void
      */
     #[\Override]
@@ -63,28 +68,64 @@ class build_dossier_export extends \core\task\adhoc_task {
         global $DB;
         $data = (object) $this->get_custom_data();
         $export = $DB->get_record(dossier_export::TABLE, ['id' => (int) ($data->exportid ?? 0)]);
-        if (!$export || (int) $export->status !== export::STATUS_QUEUED) {
+        $status = $export ? (int) $export->status : null;
+        if ($status === export::STATUS_RUNNING) {
+            $this->fail($export, new \moodle_exception('errordossierinterrupted', 'local_evidencehub'));
+            return;
+        }
+        if ($status === export::STATUS_DONE) {
+            $file = dossier_export::stored_file($export);
+            $context = \context::instance_by_id((int) $export->contextid, IGNORE_MISSING);
+            if ($file !== null && $context) {
+                $this->try_to_announce($context, $export, $file);
+            }
+            return;
+        }
+        if ($status !== export::STATUS_QUEUED) {
             mtrace('Dossier export ' . ($data->exportid ?? '?') . ' is not waiting for this task.');
             return;
         }
         try {
             [$context, $file] = $this->build($export, $data);
         } catch (\Throwable $e) {
-            dossier_export::fail($export);
-            mtrace('Dossier export ' . $export->id . ' failed: ' . get_class($e) . ': ' . $e->getMessage()
-                . ' at ' . $e->getFile() . ':' . $e->getLine());
-            try {
-                dossier_export::notify($export, null);
-            } catch (\Throwable $notice) {
-                mtrace('Its requester could not be told: ' . $notice->getMessage());
-            }
-            try {
-                dossier_export_failed::create_from_export($export, $e)->trigger();
-            } catch (\Throwable $unlogged) {
-                mtrace('It could not be logged: ' . $unlogged->getMessage());
-            }
+            $this->fail($export, $e);
             return;
         }
+        $this->try_to_announce($context, $export, $file);
+    }
+
+    /**
+     * Mark the export failed, tell its requester and log it; the parts that fail themselves are traced.
+     *
+     * @param \stdClass $export The export row; updated.
+     * @param \Throwable $e What failed.
+     * @return void
+     */
+    private function fail(\stdClass $export, \Throwable $e): void {
+        dossier_export::fail($export);
+        mtrace('Dossier export ' . $export->id . ' failed: ' . get_class($e) . ': ' . $e->getMessage()
+            . ' at ' . $e->getFile() . ':' . $e->getLine());
+        try {
+            dossier_export::notify($export, null);
+        } catch (\Throwable $notice) {
+            mtrace('Its requester could not be told: ' . $notice->getMessage());
+        }
+        try {
+            dossier_export_failed::create_from_export($export, $e)->trigger();
+        } catch (\Throwable $unlogged) {
+            mtrace('It could not be logged: ' . $unlogged->getMessage());
+        }
+    }
+
+    /**
+     * Announce a committed export; a failure is traced and leaves it done.
+     *
+     * @param \context $context The hub's context.
+     * @param \stdClass $export The export row, done.
+     * @param \stored_file $file The stored ZIP.
+     * @return void
+     */
+    private function try_to_announce(\context $context, \stdClass $export, \stored_file $file): void {
         try {
             $this->announce($context, $export, $file);
             mtrace('Dossier export ' . $export->id . ' is ready: ' . $export->subjectcount . ' dossiers.');

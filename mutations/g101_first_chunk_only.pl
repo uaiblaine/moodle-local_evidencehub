@@ -1,1 +1,1 @@
-s/\} while \(count\(\$chunk\) === self::CHUNK\);/} while (false);/;
+s/            \$after = \$upto;\n/            return \$counts;\n/;

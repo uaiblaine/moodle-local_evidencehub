@@ -1,1 +1,1 @@
-s/if \(\$context->contextlevel == CONTEXT_USER && in_array/if (in_array/;
+s/if \(self::subject_of\(\$context, \(int\) \$userid\) === \(int\) \$userid\) \{/if ((int) \$context->instanceid === (int) \$userid) {/;

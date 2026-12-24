@@ -31,6 +31,14 @@ $observers = [
     [
         'eventname' => '\core\event\competency_user_evidence_updated',
         'callback' => [\local_evidencehub\observer::class, 'user_evidence_updated'],
+        // Before the recomputation below, which reads the decision this one may take back.
+        'priority' => 100,
+    ],
+    [
+        'eventname' => '\core\event\competency_user_evidence_updated',
+        'callback' => [\local_evidencehub\observer::class, 'user_evidence_committed'],
+        // Every observer that recomputes runs after the open transactions commit ({@see \local_evidencehub\observer}).
+        'internal' => false,
     ],
     [
         'eventname' => '\core\event\competency_user_evidence_deleted',
@@ -38,23 +46,34 @@ $observers = [
     ],
     [
         'eventname' => '\core\event\competency_evidence_created',
+        'callback' => [\local_evidencehub\observer::class, 'evidence_linked'],
+        // As above: the recomputation reads the decision this one may take back.
+        'priority' => 100,
+    ],
+    [
+        'eventname' => '\core\event\competency_evidence_created',
         'callback' => [\local_evidencehub\observer::class, 'evidence_created'],
+        'internal' => false,
     ],
     [
         'eventname' => '\core\event\competency_user_competency_rated',
         'callback' => [\local_evidencehub\observer::class, 'user_competency_rated'],
+        'internal' => false,
     ],
     [
         'eventname' => '\core\event\competency_user_competency_rated_in_plan',
         'callback' => [\local_evidencehub\observer::class, 'user_competency_rated'],
+        'internal' => false,
     ],
     [
         'eventname' => '\core\event\competency_user_competency_rated_in_course',
         'callback' => [\local_evidencehub\observer::class, 'user_competency_rated'],
+        'internal' => false,
     ],
     [
         'eventname' => '\local_evidencehub\event\evidence_details_updated',
         'callback' => [\local_evidencehub\observer::class, 'details_changed'],
+        'internal' => false,
     ],
     [
         'eventname' => '\local_evidencehub\event\evidence_details_updated',
@@ -69,10 +88,12 @@ $observers = [
     [
         'eventname' => '\local_evidencehub\event\evidence_verified',
         'callback' => [\local_evidencehub\observer::class, 'details_changed'],
+        'internal' => false,
     ],
     [
         'eventname' => '\local_evidencehub\event\evidence_rejected',
         'callback' => [\local_evidencehub\observer::class, 'details_changed'],
+        'internal' => false,
     ],
     [
         'eventname' => '\core\event\competency_deleted',

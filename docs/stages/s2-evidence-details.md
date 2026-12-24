@@ -57,7 +57,8 @@ dossiers, alerts, web services.
   `reset` is written, **unless the actor holds `local/evidencehub:verify` in the worker's
   context AND is not the worker**. The owner holding `verify` still resets (otherwise the
   no-self-verification rule could be walked around: get verified once, then edit freely).
-  Returns whether it reset. Called from `save()` and from the core observer.
+  Returns whether it reset. Called from `save()` and from the core observer. Since 2026100529 also when a decided
+  evidence is linked to a competency whose policy requires verification, and always inside "Log in as".
 
 `meta::add_months(int $date, int $months): int` and `meta::from_timestamp(int $ts, ?string
 $tz = null): int` / `meta::to_timestamp(int $date, ?string $tz = null): int` (calendar day in

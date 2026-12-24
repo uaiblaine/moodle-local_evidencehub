@@ -31,11 +31,23 @@ const Dock = /* @__PURE__ */ __name(({ labels, count, workers, posting, onExport
     lineNumber: 52,
     columnNumber: 9
   }),
-  /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-dockactions", children: /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-primary", disabled: posting, onClick: onExport, children: labels.exportdossiers }, void 0, false, {
-    fileName: "public/local/evidencehub/js/esm/src/hub/Dock.tsx",
-    lineNumber: 59,
-    columnNumber: 13
-  }) }, void 0, false, {
+  /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-dockactions", children: /* @__PURE__ */ jsxDEV(
+    "button",
+    {
+      type: "button",
+      className: `btn btn-primary${posting ? " disabled" : ""}`,
+      "aria-disabled": posting || void 0,
+      onClick: posting ? void 0 : onExport,
+      children: labels.exportdossiers
+    },
+    void 0,
+    false,
+    {
+      fileName: "public/local/evidencehub/js/esm/src/hub/Dock.tsx",
+      lineNumber: 59,
+      columnNumber: 13
+    }
+  ) }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Dock.tsx",
     lineNumber: 58,
     columnNumber: 9

@@ -55,7 +55,11 @@ Found in S0: every table cell carries its width; helvetica serves Latin-1 only a
 ## A status change and its core log entry commit together
 
 `add_evidence()` runs inside the status row's transaction. `validity_status_changed` fires after the commit,
-because internal observers run at once even inside a transaction. Observers queue a pair whose user lock times out
+because internal observers run at once even inside a transaction. The observers that recompute are external
+themselves (`db/events.php`, `internal => false`): inside the evidence form's transaction the lock was released before
+the status row was committed, so a second writer could store an older status, or fail on the unique index and mark the
+form's own transaction for rollback. The reset of a decision stays internal, with a priority above theirs, because
+`details::save()` in the same form relies on finding the row pending. Observers queue a pair whose user lock times out
 (`recompute_or_queue()`); the tasks trace and skip a failing pair.
 
 ## Alerts go to roles assigned in the worker's user context only
@@ -63,12 +67,19 @@ because internal observers run at once even inside a transaction. Observers queu
 `alerts::grants_sql()` finds the holders, then `has_capability()` honours prohibitions. A system or category
 holder would be alerted about every worker. The validity alerts run in an external observer (`internal => false`),
 so never for a change that rolls back. Verification requests go through an ad hoc task queued with
-`checkforexisting`, because the evidence form resets and saves in one transaction before it links the competency.
+`task_queue::once()`, because the evidence form resets and saves in one transaction before it links the competency.
+
+## An ad hoc task is queued once while one waits, not while one runs
+
+Core's `checkforexisting` finds a running task too, by its identity hash: a policy corrected while the recomputation of
+its first version ran was dropped for the pairs already done. `task_queue::once()` counts only a task that has not
+started, and writes that row before it trusts it, so inside a transaction the task cannot start before the commit.
 
 ## PHPUnit and the external observer
 
-PHPUnit on PostgreSQL wraps each test in a transaction, so an external observer (the validity alerts) never runs
-there: a test of them calls `preventResetByRollback()`. On MariaDB the observer runs in every test that moves a
+PHPUnit on PostgreSQL wraps each test in a transaction, so an external observer (every recomputation, the validity
+alerts) never runs there: a test that reads a status after core's or the plugin's API changed something calls
+`preventResetByRollback()`. On MariaDB the observer runs in every test that moves a
 pair into due, critical or expired, so a test asserting messages redirects them and runs on both families.
 
 ## Every readiness verdict follows `readinessbasis`

@@ -153,8 +153,8 @@ class policy extends \core_form\dynamic_form {
     }
 
     /**
-     * Start from the row being edited, or for a new one from the policy in force, with the
-     * defaults of its kind (a regulatory policy counts verified evidence only).
+     * Start from the row being edited, or for a new one from the policy in force, where the
+     * defaults of its kind only add to it (a regulatory policy counts verified evidence only).
      *
      * @return void
      */
@@ -170,7 +170,9 @@ class policy extends \core_form\dynamic_form {
             // A competency's new override starts from the framework's policy; a framework's from the default.
             $inherited = $competencyid ? policy_api::resolve($competencyid, $frameworkid) : policy_api::defaults();
             $values = (array) $inherited;
-            $values = array_merge($values, (array) policy_api::kind_defaults((int) $inherited->kind));
+            // Never turned off here: the reader would clear an inherited rule without having touched it.
+            $values['requireverified'] = (int) ($inherited->requireverified
+                || policy_api::kind_defaults((int) $inherited->kind)->requireverified);
         }
         $data = ['frameworkid' => $frameworkid, 'competencyid' => $competencyid];
         foreach (self::FIELDS as $field) {

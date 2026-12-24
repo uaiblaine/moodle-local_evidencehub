@@ -70,7 +70,8 @@ const Tile = ({label, value, sub}: {label: string, value: string, sub: string}):
 /**
  * One line of a panel: a button with its label, a bar and its figure as text.
  *
- * @param {object} props The label, the bar's share (0 to 1), the figure, the button's title and what a press does.
+ * @param {object} props The label, the bar's share (0 to 1), the figure, the button's title (the label in full, since
+ *     a long one is cut, and what a press does) and what a press does.
  * @returns {object} The line.
  */
 const BarRow = ({label, share, figure, title, disabled, onPress}: {label: string, share: number, figure: string,
@@ -192,7 +193,7 @@ export const Band = (props: BandProps): ReactElement => {
                                     label={entry.label}
                                     share={entry.count / statusmost}
                                     figure={num(entry.count)}
-                                    title={labels.showpairs}
+                                    title={fill(labels.showpairsof, entry.label)}
                                     disabled={!canfilter}
                                     onPress={() => onStatus(entry.status)}
                                 />
@@ -209,7 +210,7 @@ export const Band = (props: BandProps): ReactElement => {
                                         label={entry.name}
                                         share={entry.count / worstmost}
                                         figure={num(entry.count)}
-                                        title={labels.showpairs}
+                                        title={fill(labels.showpairsof, entry.name)}
                                         disabled={!canfilter}
                                         onPress={() => onCompetency(entry.competencyid)}
                                     />

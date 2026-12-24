@@ -181,4 +181,79 @@ final class hub_view_source_test extends \basic_testcase {
         $this->assertSame(['datareport/cells.tsx'], $users);
         $this->assertStringContainsString("\nexport const Html = memo(Drawn);\n", (string) file_get_contents($root . $users[0]));
     }
+
+    /**
+     * A form saved in the drawer reads the list again where the reader is; the matrix, whose place is in its address,
+     * reloads the page.
+     *
+     * Changes that must make it fail: a drawer that reloads whatever opened it; a list that does not say how it is read
+     * again, or reads the rows without the band and the counts.
+     *
+     * @return void
+     */
+    public function test_a_saved_form_reads_the_list_in_place(): void {
+        $drawer = (string) file_get_contents(dirname(__DIR__, 2) . '/amd/src/drawer.js');
+        $this->assertMatchesRegularExpression(
+            '~if \(drawer\.onSaved\) \{.*?drawer\.destroy\(\);\s*drawer\.onSaved\(\);.*?return saved;\s*\}'
+                . '.*?window\.location\.reload\(\);~s',
+            $drawer
+        );
+        $this->assertStringContainsString(
+            'drawer.open(button, contextid, templateid, onSaved)',
+            $this->source('hub/amd.ts')
+        );
+        $view = $this->source('hub/HubView.tsx');
+        $this->assertMatchesRegularExpression(
+            '~changed\.current = button;\s*readAgain\.current\(EVERYTHING\);~',
+            $view
+        );
+        $this->assertStringContainsString('readAgain.current = retry;', $view);
+        $this->assertStringContainsString(
+            'openDrawer(button, parseInt(region.dataset.contextid, 10), parseInt(region.dataset.templateid, 10))',
+            (string) file_get_contents(dirname(__DIR__, 2) . '/amd/src/hub_page.js')
+        );
+    }
+
+    /**
+     * A button that says it can do nothing now keeps the focus the press left on it: none is disabled.
+     *
+     * @return void
+     */
+    public function test_a_pressed_button_is_never_disabled(): void {
+        $pager = $this->source('datareport/Pager.tsx');
+        $this->assertStringContainsString('aria-disabled={off || undefined} onClick={off ? undefined : ', $pager);
+        $this->assertDoesNotMatchRegularExpression('~\sdisabled=~', $pager);
+        $dock = $this->source('hub/Dock.tsx');
+        $this->assertStringContainsString('aria-disabled={posting || undefined}', $dock);
+        $this->assertStringContainsString('onClick={posting ? undefined : onExport}', $dock);
+        $this->assertDoesNotMatchRegularExpression('~\sdisabled=~', $dock);
+    }
+
+    /**
+     * The matrix lets one export out of a double click, without disabling the button whose value the form posts.
+     *
+     * @return void
+     */
+    public function test_the_matrix_exports_once_a_double_click(): void {
+        $script = (string) file_get_contents(dirname(__DIR__, 2) . '/amd/src/hub_page.js');
+        $this->assertStringContainsString('region.querySelectorAll(EXPORTFORM).forEach(guardExport);', $script);
+        $this->assertMatchesRegularExpression(
+            '~if \(posted !== null && now - posted < POST_GUARD\) \{\s*event\.preventDefault\(\);\s*return;~',
+            $script
+        );
+        $this->assertStringNotContainsString('.disabled', $script);
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/hub_matrix.mustache');
+        $this->assertStringContainsString('class="local-evidencehub-matrix-form"', $template);
+    }
+
+    /**
+     * A band's line, cut when it is long, gives its label in full in its title.
+     *
+     * @return void
+     */
+    public function test_a_cut_line_of_the_band_says_its_name(): void {
+        $band = $this->source('hub/Band.tsx');
+        $this->assertStringContainsString('title={fill(labels.showpairsof, entry.label)}', $band);
+        $this->assertStringContainsString('title={fill(labels.showpairsof, entry.name)}', $band);
+    }
 }

@@ -25,6 +25,7 @@
 
 namespace local_evidencehub\local;
 
+use core_competency\api;
 use core_competency\evidence;
 use core_competency\user_competency;
 use local_evidencehub\event\validity_status_changed;
@@ -637,6 +638,8 @@ final class status_repository_test extends \advanced_testcase {
      * @return void
      */
     public function test_the_row_stores_the_deciding_types_sensitive_flag(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $meta = $this->linked(['typeid' => $this->type_id('nrcertificate')]);
         $this->recompute();
         $this->assertSame([(int) $meta->id, 0], [(int) $this->row()->metaid, (int) $this->row()->issensitive]);
@@ -773,6 +776,8 @@ final class status_repository_test extends \advanced_testcase {
      * @return void
      */
     public function test_a_details_change_retires_the_report_summary(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $meta = $this->linked(['typeid' => $this->type_id('nrcertificate')]);
         $this->recompute();
         $row = $this->row();
@@ -803,6 +808,8 @@ final class status_repository_test extends \advanced_testcase {
      * @return void
      */
     public function test_a_change_of_sensitivity_alone_retires_the_kpis(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $meta = $this->linked(['typeid' => $this->type_id('nrcertificate')]);
         $this->recompute();
         $generation = hub_kpis::generation();
@@ -830,5 +837,76 @@ final class status_repository_test extends \advanced_testcase {
 
         $this->assertNull($this->recompute());
         $this->assertSame($removed, hub_kpis::generation(), 'A pair with no row before or after retired the KPIs.');
+    }
+
+    /**
+     * A failing rating given in a course that does not push its ratings leaves the worker proficient, so it never
+     * renews the older proficient rating: the pair expires by that one. A new proficient rating renews it.
+     *
+     * @return void
+     */
+    public function test_a_failing_course_rating_does_not_renew(): void {
+        global $DB;
+        $this->framework_policy(['kind' => policy::KIND_BEHAVIOURAL, 'cyclemonths' => 12]);
+        $competencyid = (int) $this->competency->get('id');
+        // The framework generator's scale has four grades, only the last one proficient.
+        $this->assertSame([0, 1], [
+            (int) $this->competency->get_proficiency_of_grade(1),
+            (int) $this->competency->get_proficiency_of_grade(4),
+        ], 'Precondition: grade 1 is not proficient and grade 4 is.');
+        api::grade_competency((int) $this->worker->id, $competencyid, 4);
+        $DB->set_field(evidence::TABLE, 'timecreated', $this->freeze('2026-01-10 12:00'), ['grade' => 4]);
+
+        $this->freeze('2026-06-15 12:00');
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->get_plugin_generator('core_competency')->create_course_competency([
+            'courseid' => $course->id,
+            'competencyid' => $competencyid,
+        ]);
+        $this->getDataGenerator()->enrol_user($this->worker->id, $course->id, 'student');
+        api::update_course_competency_settings((int) $course->id, (object) ['pushratingstouserplans' => 0]);
+        api::grade_competency_in_course((int) $course->id, (int) $this->worker->id, $competencyid, 1);
+        $DB->set_field(evidence::TABLE, 'timecreated', $this->freeze('2026-06-15 12:00'), ['grade' => 1]);
+        $history = $DB->get_fieldset_select(evidence::TABLE, 'grade', 'grade IS NOT NULL ORDER BY id');
+        $this->assertSame([4, 1], array_map('intval', $history), 'Precondition: core kept the failing rating in the history.');
+        $this->assertSame(1, (int) $DB->get_field('competency_usercomp', 'proficiency', ['userid' => $this->worker->id]));
+        $this->assertSame(20270110, $this->recompute()->effectiveexpiry);
+
+        api::grade_competency((int) $this->worker->id, $competencyid, 4);
+        // Core stamps the rating with the real time, ahead of the frozen clock.
+        $newest = (int) $DB->get_field_select(evidence::TABLE, 'MAX(id)', 'grade = 4');
+        $DB->set_field(evidence::TABLE, 'timecreated', $this->freeze('2026-06-15 12:00'), ['id' => $newest]);
+        $this->assertSame(20270615, $this->recompute()->effectiveexpiry, 'Control: a new proficient rating renews.');
+    }
+
+    /**
+     * A row whose transition is due reads as what it is now, without a write; one that is not due reads as stored.
+     *
+     * @return void
+     */
+    public function test_a_due_row_reads_as_of_now(): void {
+        $meta = $this->linked(['expirydate' => 20260614]);
+        $this->freeze('2026-06-14 12:00');
+        $this->recompute();
+        $stored = $this->row();
+        $this->assertSame(status::STATUS_CRITICAL, (int) $stored->status);
+        $this->assertSame($stored, status_repository::as_of_now($stored), 'The last valid day is still covered.');
+
+        $now = $this->freeze('2026-06-15 00:00');
+        $current = status_repository::as_of_now($stored);
+        $this->assertSame(
+            [status::STATUS_EXPIRED, 20260614, (int) $meta->id, $now],
+            [$current->status, $current->effectiveexpiry, $current->metaid, $current->timemodified]
+        );
+        $this->assertEquals($stored, $this->row(), 'Reading wrote the row.');
+        $this->assertCount(1, $this->log_rows(), 'Reading logged a change.');
+
+        // A task that failed put the transition off: the past expiry alone is enough.
+        $stored->nexttransition = $now + HOURSECS;
+        $this->assertSame(status::STATUS_EXPIRED, status_repository::as_of_now($stored)->status);
+        // A renewal that starts today takes over from the one that lapsed.
+        $renewal = $this->linked(['issuedate' => 20260615, 'expirydate' => 20280615]);
+        $current = status_repository::as_of_now($stored);
+        $this->assertSame([status::STATUS_VALID, (int) $renewal->id], [$current->status, $current->metaid]);
     }
 }

@@ -68,7 +68,7 @@ final class upgrade_test extends \advanced_testcase {
         );
         $this->assertSame([$c1 => 1, $c2 => 0, $c3 => 0], array_map('intval', $flags));
         // The run goes on to the last step's savepoint.
-        $this->assertEquals(2026100524, get_config('local_evidencehub', 'version'));
+        $this->assertEquals(2026100529, get_config('local_evidencehub', 'version'));
     }
 
     /**
@@ -131,7 +131,7 @@ final class upgrade_test extends \advanced_testcase {
         $this->assertTrue($dbman->field_exists($table, $field));
         $this->assertNull($DB->get_field('local_evidencehub_export', 'contextid', ['id' => $export->id]));
         $this->assertFalse($DB->get_columns('local_evidencehub_export')['contextid']->not_null);
-        $this->assertEquals(2026100524, get_config('local_evidencehub', 'version'));
+        $this->assertEquals(2026100529, get_config('local_evidencehub', 'version'));
     }
 
     /**
@@ -168,7 +168,7 @@ final class upgrade_test extends \advanced_testcase {
             'kept',
             $DB->get_field('user_preferences', 'value', ['userid' => $reader->id, 'name' => 'local_evidencehub_hubfilterx'])
         );
-        $this->assertEquals(2026100524, get_config('local_evidencehub', 'version'));
+        $this->assertEquals(2026100529, get_config('local_evidencehub', 'version'));
     }
 
     /**
@@ -252,7 +252,7 @@ final class upgrade_test extends \advanced_testcase {
             $this->assertNotSame('evidence_status_restricted', $entry->descidentifier, $name);
             $this->assertSame(json_encode('2027-01-15'), $entry->desca, $name);
         }
-        $this->assertEquals(2026100524, get_config('local_evidencehub', 'version'));
+        $this->assertEquals(2026100529, get_config('local_evidencehub', 'version'));
     }
 
     /**
@@ -290,6 +290,27 @@ final class upgrade_test extends \advanced_testcase {
                 'hassensitive, hassensitivefiles'
             )))
         );
-        $this->assertEquals(2026100524, get_config('local_evidencehub', 'version'));
+        $this->assertEquals(2026100529, get_config('local_evidencehub', 'version'));
+    }
+
+    /**
+     * Upgrading from 2026100528 deletes the details whose core evidence is gone, and only those.
+     *
+     * @return void
+     */
+    public function test_the_details_of_deleted_evidence_go(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_evidencehub');
+        $worker = $this->getDataGenerator()->create_user();
+        $orphan = $generator->create_meta(['userid' => $worker->id]);
+        $kept = $generator->create_meta(['userid' => $worker->id]);
+        $DB->delete_records('competency_userevidence', ['id' => $orphan->userevidenceid]);
+        set_config('version', 2026100528, 'local_evidencehub');
+
+        $this->assertTrue(xmldb_local_evidencehub_upgrade(2026100528));
+
+        $this->assertSame([(int) $kept->id], array_map('intval', $DB->get_fieldset('local_evidencehub_meta', 'id')));
+        $this->assertEquals(2026100529, get_config('local_evidencehub', 'version'));
     }
 }

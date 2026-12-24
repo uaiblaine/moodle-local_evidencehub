@@ -25,17 +25,21 @@
 
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {fetchOne} from '@moodle/lms/core/ajax';
+import {inspect} from '../../src/hub/amd';
 import HubView from '../../src/hub/HubView';
 import type {Filter, Preference, RowsAnswer, SummaryAnswer, ViewProps} from '../../src/hub/types';
 
 jest.mock('@moodle/lms/core/ajax', () => ({fetchOne: jest.fn()}));
+jest.mock('../../src/hub/amd', () => ({inspect: jest.fn()}));
 
 const fetched = fetchOne as jest.Mock;
+const inspected = inspect as jest.Mock;
 
 /** The strings, each its own name; a few carry placeholders. */
 const LABELS: Record<string, string> = new Proxy({
     filterchip: '{$a->title}: {$a->value}',
     removefilter: 'Remove filter {$a}',
+    showpairsof: '{$a}: show these pairs',
     resize: 'Resize {$a}',
 }, {get: (target: Record<string, string>, name: string) => target[name] ?? name});
 
@@ -717,4 +721,92 @@ it('empties the selection when a filter lists another set of rows', async() => {
     await answer(to(FILTERS)[0], true);
     await answer(to(ROWS)[1], rowsAnswer(['Ana', 'Bia'], {filters: [set(STATUS, '3'), TYPE]}));
     await waitFor(() => expect((at('tbody input[type="checkbox"]') as HTMLInputElement).checked).toBe(false));
+});
+
+describe('a pair changed in its drawer', () => {
+    /** Two pairs the reader may inspect. */
+    const inspectable = (names: string[]): RowsAnswer => {
+        const rows = rowsAnswer(names, {page: 1, total: 32});
+        return {...rows, rows: rows.rows.map((row, i) => ({...row, userid: names[i] === 'Ana' ? 1 : 2, inspect: true}))};
+    };
+
+    /**
+     * Open the drawer of a row, and save its form as amd/src/drawer.js does: the focus given back, then the callback.
+     *
+     * @param {number} n Which row.
+     * @returns {HTMLElement} Its button.
+     */
+    const save = (n: number): HTMLElement => {
+        const button = Array.from(shell.querySelectorAll<HTMLElement>('[data-record] button'))
+            .filter((element) => element.textContent === 'inspect')[n];
+        fireEvent.click(button);
+        act(() => {
+            button.focus();
+            inspected.mock.calls[inspected.mock.calls.length - 1][3]();
+        });
+        return button;
+    };
+
+    beforeEach(() => inspected.mockResolvedValue(undefined));
+
+    it('is read again where the reader is: scope, sort, page and selection', async() => {
+        await mount(inspectable(['Ana', 'Bia']));
+        press('[role="radio"]', 'all');
+        await answer(to(ROWS)[1], inspectable(['Ana', 'Bia']));
+        await answer(to(SUMMARY)[1], SUMMED);
+        press('th button', 'expiry');
+        await answer(to(ROWS)[2], inspectable(['Ana', 'Bia']));
+        fireEvent.click(at('tbody input[type="checkbox"]'));
+        const button = save(0);
+        const asked = to(ROWS)[3].args;
+        expect(asked).toMatchObject({scope: 'all', sort: 'expiry', page: 1, facets: true});
+        expect(to(SUMMARY)).toHaveLength(3);
+        await answer(to(ROWS)[3], inspectable(['Ana', 'Bia']));
+        expect((at('tbody input[type="checkbox"]') as HTMLInputElement).checked).toBe(true);
+        expect(document.activeElement).toBe(button);
+    });
+
+    it('leaves the focus in the list when the pair is no longer in it', async() => {
+        await mount(inspectable(['Ana', 'Bia']));
+        const button = save(0);
+        await answer(to(ROWS)[1], inspectable(['Bia']));
+        expect(button.isConnected).toBe(false);
+        expect(document.activeElement).toBe(region());
+    });
+});
+
+it('keeps Previous, Next and Export in the focus order once they can do nothing', async() => {
+    await mount(rowsAnswer(['Ana'], {page: 0, total: 60}));
+    const step = (text: string): HTMLButtonElement => Array.from(shell.querySelectorAll<HTMLButtonElement>('nav button'))
+        .find((element) => element.textContent === text) as HTMLButtonElement;
+    const next = step('next');
+    expect(next.getAttribute('aria-disabled')).toBeNull();
+    expect(step('previous').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(step('previous'));
+    expect(to(ROWS)).toHaveLength(1);
+    act(() => next.focus());
+    fireEvent.click(next);
+    expect([next.getAttribute('aria-disabled'), next.disabled]).toEqual(['true', false]);
+    expect(document.activeElement).toBe(next);
+    fireEvent.click(next);
+    expect(to(ROWS)).toHaveLength(2);
+    await answer(to(ROWS)[1], rowsAnswer(['Ana'], {page: 1, total: 60}));
+
+    const submit = jest.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined);
+    fireEvent.click(at('tbody input[type="checkbox"]'));
+    const dock = at('[data-region="local-evidencehub-dock"] button') as HTMLButtonElement;
+    fireEvent.click(dock);
+    fireEvent.click(dock);
+    expect([dock.getAttribute('aria-disabled'), dock.disabled]).toEqual(['true', false]);
+    expect(submit).toHaveBeenCalledTimes(1);
+    submit.mockRestore();
+});
+
+it('gives the full label of a line of the band in its title', async() => {
+    shell = render(<HubView {...PROPS} />).container;
+    await answer(to(ROWS)[0], rowsAnswer(['Ana']));
+    const name = 'NR-10 Basic electrical safety: high voltage';
+    await answer(to(SUMMARY)[0], {...SUMMED, worst: [{competencyid: 9, name, count: 2}]});
+    const titles = Array.from(shell.querySelectorAll('.local-evidencehub-rview-hrow')).map((line) => line.getAttribute('title'));
+    expect(titles).toEqual(['Expired pairs: show these pairs', `${name}: show these pairs`]);
 });

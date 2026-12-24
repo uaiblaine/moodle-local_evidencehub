@@ -55,6 +55,8 @@ final class validity_badges_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->setTimezone('UTC', 'UTC');
+        $this->mock_clock_with_frozen((new \DateTimeImmutable('2026-06-15 12:00', new \DateTimeZone('UTC')))->getTimestamp());
         set_config('enabled', 1, 'core_competency');
         $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $this->framework = $generator->create_framework();
@@ -351,5 +353,25 @@ final class validity_badges_test extends \advanced_testcase {
         // Asked about another worker, the same competency answers nothing: the worker's row is not read.
         $someone = $this->getDataGenerator()->create_user();
         $this->assertSame([], validity_badges::for_user((int) $someone->id, [(int) $this->competency->get('id')]));
+    }
+
+    /**
+     * A pair past its expiry reads expired before the task rewrites its status; the day before, as stored.
+     *
+     * @return void
+     */
+    public function test_the_pill_is_of_today(): void {
+        $this->setAdminUser();
+        $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_evidence([
+            'userid' => $this->worker->id,
+            'competencyid' => $this->competency->get('id'),
+            'issuedate' => 20250101,
+            'expirydate' => 20260615,
+        ]);
+        $this->setUser($this->manager());
+        $this->assertStringContainsString(status::label(status::STATUS_CRITICAL), $this->pill()['label']);
+        $this->mock_clock_with_frozen((new \DateTimeImmutable('2026-06-16', new \DateTimeZone('UTC')))->getTimestamp());
+        $this->assertStringContainsString(status::label(status::STATUS_EXPIRED), $this->pill()['label']);
+        $this->assertSame('danger', $this->pill()['tone']);
     }
 }

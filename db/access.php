@@ -101,11 +101,13 @@ $capabilities = [
     ],
 
     /*
-     * Who is told when a worker's evidence is about to expire, has expired or awaits verification.
+     * Who is told when a worker's evidence is about to expire, has expired or awaits verification. The digest
+     * names the workers with their statuses and dates, hence RISK_PERSONAL.
      * Held in the worker's user context, so a mentor role given through tool_cohortroles reaches
      * exactly the workers of the mentor's cohorts. No archetype: the site decides who is alerted.
      */
     'local/evidencehub:receivealerts' => [
+        'riskbitmask' => RISK_PERSONAL,
         'captype' => 'read',
         'contextlevel' => CONTEXT_USER,
         'archetypes' => [],

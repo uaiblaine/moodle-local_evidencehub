@@ -240,4 +240,36 @@ final class policy_test extends \advanced_testcase {
         $defaults = (new \ReflectionProperty(\moodleform::class, '_form'))->getValue($form)->_defaultValues;
         $this->assertEquals([0, 45], [$defaults['requireverified'], $defaults['alert1']]);
     }
+
+    /**
+     * A new override keeps "only verified evidence counts" of a technical framework policy: its kind's default never
+     * clears what it inherits. The control: under a framework that does not ask for it, the box starts empty.
+     *
+     * @return void
+     */
+    public function test_an_override_keeps_the_inherited_verified_rule(): void {
+        $this->setAdminUser();
+        $frameworkid = (int) $this->catframework->get('id');
+        $starts = [];
+        foreach ([1, 0] as $requireverified) {
+            policy_api::save((object) [
+                'frameworkid' => $frameworkid,
+                'competencyid' => 0,
+                'kind' => policy_api::KIND_TECHNICAL,
+                'requireverified' => $requireverified,
+                'requireproficiency' => 0,
+                'minhours' => null,
+                'alert1' => 45,
+                'alert2' => 15,
+                'gracedays' => 0,
+                'cyclemonths' => 0,
+                'onexpiry' => policy_api::ONEXPIRY_LOG,
+            ]);
+            $form = $this->form($frameworkid, (int) $this->competency->get('id'));
+            $form->set_data_for_dynamic_submission();
+            $defaults = (new \ReflectionProperty(\moodleform::class, '_form'))->getValue($form)->_defaultValues;
+            $starts[] = (int) $defaults['requireverified'];
+        }
+        $this->assertSame([1, 0], $starts);
+    }
 }

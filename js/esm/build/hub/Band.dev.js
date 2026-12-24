@@ -45,7 +45,7 @@ const Tile = /* @__PURE__ */ __name(({ label, value, sub }) => /* @__PURE__ */ j
 const BarRow = /* @__PURE__ */ __name(({ label, share, figure, title, disabled, onPress }) => /* @__PURE__ */ jsxDEV("li", { className: "local-evidencehub-rview-hitem", children: /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-evidencehub-rview-hrow", title, disabled, onClick: onPress, children: [
   /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-hrow-label", children: label }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-    lineNumber: 80,
+    lineNumber: 81,
     columnNumber: 13
   }),
   /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-track", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV(
@@ -58,61 +58,56 @@ const BarRow = /* @__PURE__ */ __name(({ label, share, figure, title, disabled, 
     false,
     {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 82,
+      lineNumber: 83,
       columnNumber: 17
     }
   ) }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-    lineNumber: 81,
+    lineNumber: 82,
     columnNumber: 13
   }),
   /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-hrow-n", children: figure }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-    lineNumber: 87,
+    lineNumber: 88,
     columnNumber: 13
   })
 ] }, void 0, true, {
   fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-  lineNumber: 79,
+  lineNumber: 80,
   columnNumber: 9
 }) }, void 0, false, {
   fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-  lineNumber: 78,
+  lineNumber: 79,
   columnNumber: 5
 }), "BarRow");
 const BandSkeleton = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("div", { "aria-hidden": "true", children: [
   /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-band", children: Array.from({ length: 4 }, (_, i) => /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-tile local-evidencehub-rview-sk", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-skb local-evidencehub-rview-skb--w60" }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 102,
+      lineNumber: 103,
       columnNumber: 21
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-skb local-evidencehub-rview-skb--big" }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 103,
+      lineNumber: 104,
       columnNumber: 21
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-skb local-evidencehub-rview-skb--w80" }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 104,
+      lineNumber: 105,
       columnNumber: 21
     })
   ] }, i, true, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-    lineNumber: 101,
+    lineNumber: 102,
     columnNumber: 17
   })) }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-    lineNumber: 99,
+    lineNumber: 100,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-dist", children: [0, 1].map((i) => /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-panel local-evidencehub-rview-sk", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-skb local-evidencehub-rview-skb--w40" }, void 0, false, {
-      fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 111,
-      columnNumber: 21
-    }),
-    /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-skb" }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
       lineNumber: 112,
       columnNumber: 21
@@ -126,19 +121,24 @@ const BandSkeleton = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("div", 
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
       lineNumber: 114,
       columnNumber: 21
+    }),
+    /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-skb" }, void 0, false, {
+      fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
+      lineNumber: 115,
+      columnNumber: 21
     })
   ] }, i, true, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-    lineNumber: 110,
+    lineNumber: 111,
     columnNumber: 17
   })) }, void 0, false, {
     fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-    lineNumber: 108,
+    lineNumber: 109,
     columnNumber: 9
   })
 ] }, void 0, true, {
   fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-  lineNumber: 98,
+  lineNumber: 99,
   columnNumber: 5
 }), "BandSkeleton");
 const Band = /* @__PURE__ */ __name((props) => {
@@ -155,29 +155,29 @@ const Band = /* @__PURE__ */ __name((props) => {
       " ",
       /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onRetry, children: labels.retry }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-        lineNumber: 144,
+        lineNumber: 145,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 142,
+      lineNumber: 143,
       columnNumber: 13
     });
   } else if (summary === null) {
     body = /* @__PURE__ */ jsxDEV(Fragment, { children: [
       /* @__PURE__ */ jsxDEV(BandSkeleton, {}, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-        lineNumber: 150,
+        lineNumber: 151,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: labels.loadband }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-        lineNumber: 151,
+        lineNumber: 152,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 149,
+      lineNumber: 150,
       columnNumber: 13
     });
   } else {
@@ -191,12 +191,12 @@ const Band = /* @__PURE__ */ __name((props) => {
         " ",
         /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onRetry, children: labels.retry }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-          lineNumber: 164,
+          lineNumber: 165,
           columnNumber: 25
         })
       ] }, void 0, true, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-        lineNumber: 162,
+        lineNumber: 163,
         columnNumber: 21
       }) : null,
       /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-band", children: [
@@ -211,7 +211,7 @@ const Band = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 168,
+            lineNumber: 169,
             columnNumber: 21
           }
         ),
@@ -226,7 +226,7 @@ const Band = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 173,
+            lineNumber: 174,
             columnNumber: 21
           }
         ),
@@ -241,29 +241,29 @@ const Band = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 178,
+            lineNumber: 179,
             columnNumber: 21
           }
         ),
         /* @__PURE__ */ jsxDEV(Tile, { label: labels.expiring, value: num(summary.expiring), sub: labels.expiringsub }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-          lineNumber: 183,
+          lineNumber: 184,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-        lineNumber: 167,
+        lineNumber: 168,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-dist", children: [
         /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-panel", children: [
           /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-panel-title", children: /* @__PURE__ */ jsxDEV("span", { children: labels.bystatus }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 187,
+            lineNumber: 188,
             columnNumber: 78
           }) }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 187,
+            lineNumber: 188,
             columnNumber: 25
           }),
           /* @__PURE__ */ jsxDEV("ul", { className: "local-evidencehub-rview-hlist", children: distribution.map((entry) => /* @__PURE__ */ jsxDEV(
@@ -272,7 +272,7 @@ const Band = /* @__PURE__ */ __name((props) => {
               label: entry.label,
               share: entry.count / statusmost,
               figure: num(entry.count),
-              title: labels.showpairs,
+              title: fill(labels.showpairsof, entry.label),
               disabled: !canfilter,
               onPress: () => onStatus(entry.status)
             },
@@ -280,27 +280,27 @@ const Band = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-              lineNumber: 190,
+              lineNumber: 191,
               columnNumber: 33
             }
           )) }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 188,
+            lineNumber: 189,
             columnNumber: 25
           })
         ] }, void 0, true, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-          lineNumber: 186,
+          lineNumber: 187,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-panel", children: [
           /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-panel-title", children: /* @__PURE__ */ jsxDEV("span", { children: labels.worst }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 203,
+            lineNumber: 204,
             columnNumber: 78
           }) }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 203,
+            lineNumber: 204,
             columnNumber: 25
           }),
           summary.worst.length > 0 ? /* @__PURE__ */ jsxDEV("ul", { className: "local-evidencehub-rview-hlist", children: summary.worst.map((entry) => /* @__PURE__ */ jsxDEV(
@@ -309,7 +309,7 @@ const Band = /* @__PURE__ */ __name((props) => {
               label: entry.name,
               share: entry.count / worstmost,
               figure: num(entry.count),
-              title: labels.showpairs,
+              title: fill(labels.showpairsof, entry.name),
               disabled: !canfilter,
               onPress: () => onCompetency(entry.competencyid)
             },
@@ -317,31 +317,31 @@ const Band = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-              lineNumber: 207,
+              lineNumber: 208,
               columnNumber: 37
             }
           )) }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 205,
+            lineNumber: 206,
             columnNumber: 29
           }) : /* @__PURE__ */ jsxDEV("p", { className: "local-evidencehub-rview-note", children: labels.noworst }, void 0, false, {
             fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-            lineNumber: 218,
+            lineNumber: 219,
             columnNumber: 29
           })
         ] }, void 0, true, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-          lineNumber: 202,
+          lineNumber: 203,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-        lineNumber: 185,
+        lineNumber: 186,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 160,
+      lineNumber: 161,
       columnNumber: 13
     });
   }
@@ -357,7 +357,7 @@ const Band = /* @__PURE__ */ __name((props) => {
       children: [
         loading && summary !== null ? /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-progress" }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-          lineNumber: 234,
+          lineNumber: 235,
           columnNumber: 44
         }) : null,
         body
@@ -367,7 +367,7 @@ const Band = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/evidencehub/js/esm/src/hub/Band.tsx",
-      lineNumber: 226,
+      lineNumber: 227,
       columnNumber: 9
     }
   );

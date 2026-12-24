@@ -45,7 +45,7 @@ const formArgs = (button, pair) => {
     const userid = parseInt(pair.dataset.userid, 10);
     switch (button.dataset.action) {
         case 'verify':
-            return {id: parseInt(button.dataset.id, 10)};
+            return {id: parseInt(button.dataset.id, 10), digest: button.dataset.digest};
         case 'recycle':
             return {
                 userid,
@@ -59,12 +59,14 @@ const formArgs = (button, pair) => {
 };
 
 /**
- * Open the form of one action; a saved form reloads the hub, whose grid and counts change with it.
+ * Open the form of one action. A saved form changes the hub's rows and counts: the page that opened the drawer reads
+ * them again itself when it said how, once the drawer has closed; any other page is reloaded.
  *
  * @param {HTMLElement} button The clicked button.
  * @param {HTMLElement} pair The drawer's body.
+ * @param {Drawer} drawer The drawer.
  */
-const openForm = (button, pair) => {
+const openForm = (button, pair, drawer) => {
     const form = FORMS[button.dataset.action];
     const modal = new ModalForm({
         formClass: form.formClass,
@@ -73,6 +75,17 @@ const openForm = (button, pair) => {
         returnFocus: button,
     });
     modal.addEventListener(modal.events.FORM_SUBMITTED, () => {
+        if (drawer.onSaved) {
+            const saved = new Pending('local_evidencehub/drawer:saved');
+            // The form's own dialogue closes as this event ends; then the drawer under it, which gives the focus back to
+            // the button that opened it.
+            window.setTimeout(() => {
+                drawer.destroy();
+                drawer.onSaved();
+                saved.resolve();
+            });
+            return saved;
+        }
         // Left pending on purpose: the reload replaces the page, and until then a test must not
         // read the old rows.
         const pending = new Pending('local_evidencehub/drawer:reload');
@@ -93,6 +106,9 @@ class Drawer extends Modal {
     static TYPE = 'local_evidencehub/drawer';
     static TEMPLATE = 'local_evidencehub/drawer';
 
+    /** @var {Function|null} What reads the page again after a saved form; null to reload the page. */
+    onSaved = null;
+
     /**
      * Bind the action buttons of the body, which arrives after the drawer opens.
      */
@@ -105,7 +121,7 @@ class Drawer extends Modal {
                 return;
             }
             event.preventDefault();
-            openForm(button, pair);
+            openForm(button, pair, this);
         });
     }
 }
@@ -116,12 +132,14 @@ class Drawer extends Modal {
  * @param {HTMLElement} button The row's button; focus returns to it on close.
  * @param {Number} contextid The hub's context.
  * @param {Number} templateid The hub's template.
+ * @param {Function|null} onSaved Called after a saved form closed the drawer, to read the page again in place; null
+ *     reloads the page.
  * @returns {Promise<Drawer>}
  */
-export const open = async(button, contextid, templateid) => {
+export const open = async(button, contextid, templateid, onSaved = null) => {
     const pending = new Pending('local_evidencehub/drawer:open');
     try {
-        return await Drawer.create({
+        const drawer = await Drawer.create({
             // Rendered by core's modal template with a double stash: the plain name is escaped once.
             templateContext: {title: button.dataset.title},
             body: Fragment.loadFragment('local_evidencehub', 'pair', contextid, {
@@ -133,6 +151,8 @@ export const open = async(button, contextid, templateid) => {
             removeOnClose: true,
             show: true,
         });
+        drawer.onSaved = onSaved;
+        return drawer;
     } finally {
         pending.resolve();
     }

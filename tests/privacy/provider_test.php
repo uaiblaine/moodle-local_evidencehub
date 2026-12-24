@@ -912,4 +912,79 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertSame(1, $this->stored($otherreader, $reportid));
         $this->assertSame(1, $this->stored($reader, $otherreport));
     }
+
+    /**
+     * A worker's account is deleted and core's cleanup removes the user context before anybody approves the deletion
+     * request: the trail, the dossiers and the export requests that outlive the account are still found, listed,
+     * exported and deleted, in the system context. Another worker with a context of their own is never reached there.
+     *
+     * @return void
+     */
+    public function test_a_deleted_worker_without_a_context_is_still_reached(): void {
+        global $DB;
+        $system = \context_system::instance();
+        $worker = $this->w['a'];
+        $ownexport = $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_export([
+            'requestedby' => $worker->id,
+            'templateid' => $this->w['template']->get('id'),
+        ]);
+        $contexts = fn(): array => array_map('intval', provider::get_contexts_for_userid((int) $worker->id)->get_contextids());
+        $this->assertNotContains((int) $system->id, $contexts(), 'Control: a user with a context is found in it alone.');
+
+        delete_user($worker);
+        // What core's hourly context_cleanup_task does to the context of a deleted account.
+        $DB->delete_records('context', ['contextlevel' => CONTEXT_USER, 'instanceid' => $worker->id]);
+        \context_helper::reset_caches();
+        $this->assertFalse(\context_user::instance($worker->id, IGNORE_MISSING), 'Precondition: the context is gone.');
+        $this->assertSame(['meta' => 0, 'status' => 0, 'audit' => 2, 'dossier' => 1], $this->rows_about('a'));
+
+        $this->assertSame([(int) $system->id], $contexts());
+        $userlist = new userlist($system, 'local_evidencehub');
+        provider::get_users_in_context($userlist);
+        $this->assertSame([(int) $worker->id], array_map('intval', $userlist->get_userids()));
+
+        $this->export_context_data_for_user((int) $worker->id, $system, 'local_evidencehub');
+        $trail = [get_string('pluginname', 'local_evidencehub'), get_string('privacy:path:trail', 'local_evidencehub')];
+        $this->assertCount(2, writer::with_context($system)->get_data($trail)->entries);
+
+        $other = $this->rows_about('b');
+        provider::delete_data_for_user(new approved_contextlist($this->w['b'], 'local_evidencehub', [$system->id]));
+        $this->assertSame($other, $this->rows_about('b'), 'A worker with a context was deleted through the system.');
+        provider::delete_data_for_user(new approved_contextlist($worker, 'local_evidencehub', [$system->id]));
+        $this->assertSame(['meta' => 0, 'status' => 0, 'audit' => 0, 'dossier' => 0], $this->rows_about('a'));
+        $this->assertFalse($DB->record_exists('local_evidencehub_export', ['id' => $ownexport->id]));
+        $this->assertSame($other, $this->rows_about('b'));
+        $this->assertSame([], $contexts());
+    }
+
+    /**
+     * The other two deletions reach the rows of a worker without a context too: a list of users in the system, and
+     * the system as a whole, which leaves every user with a context alone.
+     *
+     * @return void
+     */
+    public function test_the_system_deletions_reach_only_workers_without_a_context(): void {
+        global $DB;
+        $system = \context_system::instance();
+        delete_user($this->w['a']);
+        delete_user($this->w['b']);
+        $DB->delete_records('context', ['contextlevel' => CONTEXT_USER, 'instanceid' => $this->w['a']->id]);
+        \context_helper::reset_caches();
+        $kept = $this->rows_about('b');
+        $this->assertSame(1, $kept['dossier'], 'Precondition: b keeps rows, and a context until core cleans up.');
+
+        $ids = [$this->w['b']->id];
+        provider::delete_data_for_users(new approved_userlist($system, 'local_evidencehub', $ids));
+        $this->assertSame(1, $this->rows_about('a')['dossier'], 'A worker who was not listed was deleted.');
+        $this->assertSame($kept, $this->rows_about('b'));
+        $ids[] = $this->w['a']->id;
+        provider::delete_data_for_users(new approved_userlist($system, 'local_evidencehub', $ids));
+        $this->assertSame(['meta' => 0, 'status' => 0, 'audit' => 0, 'dossier' => 0], $this->rows_about('a'));
+        $this->assertSame($kept, $this->rows_about('b'));
+
+        $DB->delete_records('context', ['contextlevel' => CONTEXT_USER, 'instanceid' => $this->w['b']->id]);
+        \context_helper::reset_caches();
+        provider::delete_data_for_all_users_in_context($system);
+        $this->assertSame(['meta' => 0, 'status' => 0, 'audit' => 0, 'dossier' => 0], $this->rows_about('b'));
+    }
 }

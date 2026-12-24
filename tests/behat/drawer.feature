@@ -41,8 +41,8 @@ Feature: The inspection drawer
     And I should see "Awaiting verification" in the "Recycling 2024" "list_item"
     When I click on "Verify or reject" "button" in the "Recycling 2024" "list_item"
     And I click on "Save changes" "button" in the "Verify or reject" "dialogue"
-    # Saving reloads the hub, which opens on the pairs needing attention again: "All" lists the pair.
-    And I click on "All" "button" in the "[data-region='local-evidencehub-bar']" "css_element"
+    # Saving closes the drawer and reads the list again in place: the scope is still "All", which lists the pair.
+    And "Ana Souza: Heights" "dialogue" should not exist
     And I click on "Inspect" "button" in the "Ana Souza" "table_row"
     Then I should see "Verified" in the "Recycling 2024" "list_item"
     And I should not see "Awaiting verification" in the "Recycling 2024" "list_item"

@@ -26,6 +26,19 @@ use local_evidencehub\local\status_repository;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class reconcile_validity extends \core\task\scheduled_task {
+    /** @var string The plugin setting that holds the last worker an unfinished pass has done. */
+    public const string RESUME = 'reconcileafter';
+
+    /**
+     * Keep the last worker done; a seam for the tests.
+     *
+     * @param int $userid The worker.
+     * @return void
+     */
+    protected function remember(int $userid): void {
+        set_config(self::RESUME, $userid, 'local_evidencehub');
+    }
+
     /**
      * The task's name.
      *
@@ -37,7 +50,10 @@ class reconcile_validity extends \core\task\scheduled_task {
     }
 
     /**
-     * Recompute the whole site in chunks.
+     * Recompute the whole site, a range of workers at a time.
+     *
+     * The last worker done is kept in the plugin config (reconcileafter) until the end of the pass: when the process
+     * is killed, core runs the task again, and that run goes on from there instead of from the first worker.
      *
      * @return void
      */
@@ -47,7 +63,12 @@ class reconcile_validity extends \core\task\scheduled_task {
             mtrace('Competencies are not enabled.');
             return;
         }
-        $counts = status_repository::recompute_pairs();
+        $after = (int) get_config('local_evidencehub', self::RESUME);
+        if ($after > 0) {
+            mtrace("Resuming after user $after.");
+        }
+        $counts = status_repository::recompute_pairs(null, null, $after, $this->remember(...));
+        unset_config(self::RESUME, 'local_evidencehub');
         mtrace("Reconciled {$counts['pairs']} pairs: {$counts['stored']} with a validity status, {$counts['failed']} failed.");
     }
 }

@@ -291,4 +291,46 @@ final class policy_test extends \advanced_testcase {
         policy::save($this->data(['competencyid' => (int) $this->competency->get('id')]));
         $this->assertSame(1, $DB->count_records(policy::TABLE));
     }
+
+    /**
+     * A policy corrected, or removed, while the recomputation of the change before it runs queues one of its own: the
+     * pairs that run has done already were worked out under the old values. While it waits, one is enough.
+     *
+     * @return void
+     */
+    public function test_a_change_during_a_running_recomputation_queues_another(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $framework = $generator->create_framework();
+        $competency = $generator->create_competency(['competencyframeworkid' => $framework->get('id')]);
+        $class = \local_evidencehub\task\recompute_scope::class;
+        foreach ([0, (int) $competency->get('id')] as $competencyid) {
+            $DB->delete_records('task_adhoc');
+            $save = fn(int $gracedays) => policy::save((object) [
+                'frameworkid' => (int) $framework->get('id'),
+                'competencyid' => $competencyid,
+                'kind' => policy::KIND_TECHNICAL,
+                'requireverified' => 0,
+                'requireproficiency' => 0,
+                'minhours' => null,
+                'alert1' => 60,
+                'alert2' => 30,
+                'gracedays' => $gracedays,
+                'cyclemonths' => 0,
+                'onexpiry' => policy::ONEXPIRY_LOG,
+            ]);
+            $queued = fn(): int => count(\core\task\manager::get_adhoc_tasks($class));
+            $save(30);
+            $save(20);
+            $this->assertSame(1, $queued());
+            $DB->set_field('task_adhoc', 'timestarted', time(), ['classname' => '\\' . $class]);
+            $save(0);
+            $this->assertSame(2, $queued(), 'The correction was dropped.');
+            $DB->set_field('task_adhoc', 'timestarted', time(), ['classname' => '\\' . $class]);
+            policy::delete((int) $framework->get('id'), $competencyid);
+            $this->assertSame(3, $queued(), 'The removal was dropped.');
+        }
+    }
 }

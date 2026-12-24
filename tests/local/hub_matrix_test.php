@@ -500,9 +500,8 @@ final class hub_matrix_test extends \advanced_testcase {
     }
 
     /**
-     * The short text of each cell: days left while due or critical, days since once expired, a dash when
-     * missing, nothing when compliant, awaiting verification or without a date (the "valid until" key of a pair
-     * valid with no end included).
+     * The short text of each cell: days left while due or critical, days since once expired, nothing when missing,
+     * compliant, awaiting verification or without a date (the "valid until" key of a pair valid with no end included).
      *
      * @return void
      */
@@ -515,10 +514,7 @@ final class hub_matrix_test extends \advanced_testcase {
             get_string('hubmatrixdayssince', 'local_evidencehub', 29),
             hub_matrix_page::cell_text(status::STATUS_EXPIRED, 20261001, $today)
         );
-        $this->assertSame(
-            get_string('hubmatrixmissing', 'local_evidencehub'),
-            hub_matrix_page::cell_text(status::EFFECTIVE_MISSING, 0, $today)
-        );
+        $this->assertSame('', hub_matrix_page::cell_text(status::EFFECTIVE_MISSING, 0, $today));
         $this->assertSame('', hub_matrix_page::cell_text(status::STATUS_VALID, 20300101, $today));
         $this->assertSame('', hub_matrix_page::cell_text(status::STATUS_UNVERIFIED, 20300101, $today));
         $this->assertSame('', hub_matrix_page::cell_text(status::STATUS_DUE, 0, $today));
