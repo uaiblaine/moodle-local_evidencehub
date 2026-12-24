@@ -150,7 +150,7 @@ final class policies_test extends \advanced_testcase {
         $html = $output->render_from_template('local_evidencehub/framework_policies', $export);
 
         // Only the framework's own block: the competency table below repeats the labels in its header.
-        $this->assertSame(1, preg_match('~<dl class="row local-evidencehub-policy">(.*?)</dl>~s', $html, $block));
+        $this->assertSame(1, preg_match('~<dl class="row gx-2 local-evidencehub-policy">(.*?)</dl>~s', $html, $block));
         foreach (['minhours' => $export['policy']['minhours'], 'gracedays' => '45', 'cyclemonths' => '18'] as $label => $value) {
             $this->assertMatchesRegularExpression(
                 '~<dt[^>]*>' . preg_quote(get_string($label, 'local_evidencehub'), '~') . '</dt>\s*<dd[^>]*>'

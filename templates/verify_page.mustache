@@ -88,30 +88,32 @@
         <dt class="col-sm-4">{{#str}} verifypdfhash, local_evidencehub {{/str}}</dt>
         <dd class="col-sm-8 local-evidencehub-verify-hash">{{pdfhash}}</dd>
     </dl>
-    <table class="table generaltable local-evidencehub-verify-table">
-        <thead>
-            <tr>
-                <th scope="col">{{#str}} competency, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} verifystatusatissue, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} effectiveexpiry, local_evidencehub {{/str}}</th>
-                {{#live}}
-                <th scope="col">{{#str}} verifystatusnow, local_evidencehub {{/str}}</th>
-                {{/live}}
-            </tr>
-        </thead>
-        <tbody>
-            {{#competencies}}
-            <tr>
-                <td>{{name}}</td>
-                <td><span class="badge {{badgeclass}}">{{statuslabel}}</span></td>
-                <td>{{expiry}}</td>
-                {{#live}}
-                <td><span class="badge {{livebadgeclass}}">{{livelabel}}</span></td>
-                {{/live}}
-            </tr>
-            {{/competencies}}
-        </tbody>
-    </table>
+    <div class="table-responsive position-relative">
+        <table class="table generaltable local-evidencehub-verify-table">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} competency, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} verifystatusatissue, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} effectiveexpiry, local_evidencehub {{/str}}</th>
+                    {{#live}}
+                    <th scope="col">{{#str}} verifystatusnow, local_evidencehub {{/str}}</th>
+                    {{/live}}
+                </tr>
+            </thead>
+            <tbody>
+                {{#competencies}}
+                <tr>
+                    <td>{{name}}</td>
+                    <td><span class="badge {{badgeclass}}">{{statuslabel}}</span></td>
+                    <td>{{expiry}}</td>
+                    {{#live}}
+                    <td><span class="badge {{livebadgeclass}}">{{livelabel}}</span></td>
+                    {{/live}}
+                </tr>
+                {{/competencies}}
+            </tbody>
+        </table>
+    </div>
     <p class="form-text">{{#str}} verifynote, local_evidencehub {{/str}}</p>
     {{/revoked}}
     {{/found}}

@@ -71,7 +71,8 @@
 .local-evidencehub-hub .local-evidencehub-matrix-view {
     --local-evidencehub-surface: var(--dimensions-surface, var(--bs-body-bg, var(--body-bg, #fff)));
     --local-evidencehub-matrix-worker: 16rem;
-    --local-evidencehub-matrix-cell: 5.5rem;
+    /* With the heading's padding, room for a twelve-letter word ("Occupational") on one line. */
+    --local-evidencehub-matrix-cell: 6.5rem;
 }
 
 .local-evidencehub-hub .local-evidencehub-legend {
@@ -97,10 +98,12 @@
     margin: 0;
 }
 
-/* The table scrolls inside its wrapper; the page never does. */
+/* The table scrolls inside its wrapper; the page never does. The wrapper is positioned so that it clips the cells'
+   visually hidden texts too: they are absolutely positioned, and would widen the page otherwise. */
 .local-evidencehub-hub .local-evidencehub-matrix-scroll {
     max-width: 100%;
     overflow-x: auto;
+    position: relative;
 }
 
 .local-evidencehub-hub .local-evidencehub-matrix {
@@ -122,10 +125,25 @@
 
 .local-evidencehub-hub .local-evidencehub-matrix .local-evidencehub-matrix-competency {
     width: var(--local-evidencehub-matrix-cell);
+    padding-inline: 0.25rem;
     font-size: 0.8125rem;
     text-align: center;
     vertical-align: bottom;
     overflow-wrap: anywhere;
+}
+
+/* A longer word is hyphenated by the page's language where the browser can keep the shorter ones whole; elsewhere it
+   breaks where the column ends. */
+@supports (hyphenate-limit-chars: 13) {
+    .local-evidencehub-hub .local-evidencehub-matrix .local-evidencehub-matrix-competency {
+        hyphens: auto;
+        hyphenate-limit-chars: 13 5 5; /* stylelint-disable-line csstree/validator */
+    }
+}
+
+/* The kind's tag keeps a line of its own under the name. */
+.local-evidencehub-hub .local-evidencehub-matrix .local-evidencehub-matrix-name {
+    display: block;
 }
 
 .local-evidencehub-hub .local-evidencehub-matrix .local-evidencehub-matrix-identity {
@@ -933,11 +951,14 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     z-index: 20;
 }
 
+/* As wide as its widest item (D185): sized by its narrow anchor, it would put a label's hint on three lines. */
 .local-evidencehub-rview .local-evidencehub-rview-menu {
     border-radius: var(--local-evidencehub-radius-md);
+    max-width: 24rem;
     min-width: 13.75rem;
     overflow: auto;
     padding: 0.25rem;
+    width: max-content;
 }
 
 .local-evidencehub-rview .local-evidencehub-rview-menu[hidden],
@@ -1014,9 +1035,9 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     transform: translateX(-0.125rem);
 }
 
+/* The label never narrows under its longest word (no min-width of 0), or the hint beside it is drawn over it. */
 .local-evidencehub-rview .local-evidencehub-rview-menu-label {
     flex: 1 1 auto;
-    min-width: 0;
 }
 
 .local-evidencehub-rview .local-evidencehub-rview-menu-hint {
@@ -1243,6 +1264,10 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
 .local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-capsule,
 .local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-anchor {
     position: static;
+}
+
+.local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-menu {
+    max-width: 100%;
 }
 
 .local-evidencehub-rview-bar--narrow.local-evidencehub-rview-bar--searching .local-evidencehub-rview-bar-cluster {

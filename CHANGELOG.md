@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Version 2026100531: the evidence page of another person opens for a reviewer who may not see that person's profile. On
+  a site that displays developer messages, with messaging, blogs and notes out of the reviewer's reach, it stopped with
+  "Undefined variable $addbefore", raised by the forum's entry in the person's navigation menu. That menu now appears
+  only to viewers who may see the profile.
+- In the same version, the hub's menus are as wide as their widest item, so the hint of "Automatic" ("Cards on a narrow
+  screen") is no longer drawn over the label.
+- In the same version, no page runs past the side of a phone's screen: the shared dossiers, the validity policies and
+  the verification page scroll their table inside its own box, and the matrix, which had a box, no longer widens the
+  page with its hidden texts.
+- In the same version, the matrix's columns are a little wider and keep a word such as "Occupational" whole in the
+  heading; a longer one is hyphenated where the browser supports it.
 - Version 2026100530: the inspection drawer names, beside "Verify or reject", the other competencies the decision counts
   for. An evidence linked to several was decided on there with no word of the others.
 - In the same version, a data request of a verifier or a dossier issuer finds and exports, in the system context, what
