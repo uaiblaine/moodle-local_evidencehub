@@ -287,6 +287,7 @@ class pair_drawer implements renderable, templatable {
             );
         }
         usort($records, [self::class, 'compare']);
+        $othernames = $canverify ? $this->other_competencies($records) : [];
         $readsall = !in_array(true, array_column($records, 'restricted'), true);
 
         $usercontext = \context_user::instance($this->userid);
@@ -312,6 +313,7 @@ class pair_drawer implements renderable, templatable {
                 'gap' => '',
                 'canverify' => false,
                 'digest' => '',
+                'alsocounts' => '',
                 // An evidence without details opens the same form to complete them.
                 'canedit' => $canedit,
             ];
@@ -335,6 +337,10 @@ class pair_drawer implements renderable, templatable {
                 $item['canedit'] = $canedit && !$item['restricted'];
                 $item['canverify'] = $canverify && !$item['restricted'];
                 $item['digest'] = $item['canverify'] ? ($digests[$meta->id] ?? '') : '';
+                if ($item['canverify'] && isset($othernames[(int) $record->id])) {
+                    $names = implode(', ', $othernames[(int) $record->id]);
+                    $item['alsocounts'] = get_string('drawerdecisionalso', 'local_evidencehub', $names);
+                }
             }
             if (!$item['restricted']) {
                 $state = self::state($meta, $covers && $meta !== null && $meta->id === $decidingid, $today);
@@ -355,6 +361,35 @@ class pair_drawer implements renderable, templatable {
             $items[] = $item;
         }
         return $items;
+    }
+
+    /**
+     * The other competencies each evidence with readable details is linked to: a decision is stored on the evidence,
+     * so it counts for them as well. The evidence page names them to the same viewer ({@see evidence_page}).
+     *
+     * @param array $records The linked evidence records, with their restricted flag.
+     * @return array Core evidence id => list of plain names; an evidence linked to this competency alone is absent.
+     */
+    private function other_competencies(array $records): array {
+        global $DB;
+        $decidable = array_filter($records, fn(\stdClass $record): bool => $record->metaid !== null && !$record->restricted);
+        if (!$decidable) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal(array_column($decidable, 'id'), SQL_PARAMS_NAMED);
+        $sql = "SELECT uec.id, uec.userevidenceid, c.shortname, f.contextid
+                  FROM {competency_userevidencecomp} uec
+                  JOIN {competency} c ON c.id = uec.competencyid
+                  JOIN {competency_framework} f ON f.id = c.competencyframeworkid
+                 WHERE uec.userevidenceid $insql AND uec.competencyid <> :competencyid
+              ORDER BY c.shortname, c.id";
+        $names = [];
+        foreach ($DB->get_records_sql($sql, $params + ['competencyid' => $this->competencyid]) as $link) {
+            // A competency's name belongs to its framework's context (system or a category).
+            $context = \context::instance_by_id((int) $link->contextid);
+            $names[(int) $link->userevidenceid][] = plaintext::format($link->shortname, $context);
+        }
+        return $names;
     }
 
     /**

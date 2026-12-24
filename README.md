@@ -303,7 +303,8 @@ type shows only its type and "Restricted details" to a viewer who is not the wor
 itself (which would tell whether it was verified or rejected); when such an
 evidence decides the pair, the section is headed "Deciding evidence" whether or not it is in force.
 
-From the drawer, each action shows only to who may take it, and the form it opens checks again:
+From the drawer, each action shows only to who may take it, and the form it opens checks again
+(a decision counts for every competency the evidence is linked to, and the others are named beside the button):
 "Verify or reject" (verifiers, never on their own evidence), "Edit details" (who may manage the
 worker's evidence), "Open in learning plan" (the worker's plan from the hub's template, when the
 template requires the competency and the viewer may read the plan), and
@@ -607,12 +608,14 @@ never a name; a request with a search is counted every time and never cached.
 
 A data request exports, in the worker's user context, the details of the worker's evidence, the
 trail, the dossiers about the worker and the validity of each competency; an actor (a verifier, a
-dossier issuer) also finds the rows they acted on in each worker's context, and a requester their
+dossier issuer) also finds the rows they acted on in each worker's context, or in the system context once a deleted
+worker's is gone, and a requester their
 export requests, without the ZIPs kept for them (those hold other workers' dossiers, which only the download serves,
 after checking the requester's reading of every one). A deletion request for a worker deletes every row about that
 worker and their export requests (the dossiers of those exports describe other workers and stay), and the ZIPs other
 requesters prepared with a dossier about that worker, whose exports then read expired. When the worker's account was deleted first, Moodle removes the user context within the hour; the trail, the dossiers
-and the export requests that remain are then exported and deleted in the system context. As in core
+and the export requests that remain are then exported and deleted in the system context; the actors export their own
+actions there too, and none of their deletions touches them. As in core
 competencies, deleting an actor leaves the workers' rows, including the column naming the actor.
 The evidence and its files are core's and follow core's privacy provider.
 The alerts and digests are core notifications, exported and deleted by core's messaging privacy provider.

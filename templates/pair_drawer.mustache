@@ -42,7 +42,7 @@
     * hashistory, history - Every linked evidence: userevidenceid, name, viewurl, metaid, hasdetails,
       restricted, typename, state, statelabel, interval, issuedate, expirydate, noexpiry, issuer,
       hours, verifylabel, verifybadge, decidedby, gap, canverify, digest
-      (with canverify), canedit; decidelabel and editlabel name the evidence in the two buttons' names.
+      and alsocounts (with canverify; the other competencies the decision counts for, or empty), canedit; decidelabel and editlabel name the evidence in the two buttons' names.
     * hasaudit, audit - date, action, actor, evidence, note.
     * footer - When the status was computed and its next change.
 
@@ -86,6 +86,7 @@
             "state": "expired", "statelabel": "Expired", "interval": "2022-10-03 → 2024-10-03",
             "issuer": "Training centre", "hours": "8", "verifylabel": "Verified", "verifybadge": "bg-success text-white",
             "gap": "Gap of 47 days before the next record", "canverify": true, "digest": "9f86d081884c7d65", "canedit": true,
+            "alsocounts": "Your decision also counts for: Electrical safety",
             "decidelabel": "Verify or reject: Initial training", "editlabel": "Edit details: Initial training"
         }],
         "hasaudit": true,
@@ -201,6 +202,9 @@
                 <p class="small mb-1 local-evidencehub-gap" data-region="gap">{{gap}}</p>
                 {{/gap}}
                 {{/restricted}}
+                {{#alsocounts}}
+                <p class="small mb-1" data-region="also-counts">{{alsocounts}}</p>
+                {{/alsocounts}}
                 <div class="d-flex flex-wrap gap-2">
                     {{#canverify}}
                     <button type="button" class="btn btn-secondary btn-sm" data-action="verify" data-id="{{metaid}}" data-digest="{{digest}}" aria-label="{{decidelabel}}">{{#str}} actionverify, local_evidencehub {{/str}}</button>

@@ -111,6 +111,7 @@ $string['drawerauditempty'] = 'Nada registrado ainda.';
 $string['drawercomputed'] = 'Situação calculada em {$a}';
 $string['drawerdaysleft'] = 'faltam {$a} dias';
 $string['drawerdeciding'] = 'Evidência determinante';
+$string['drawerdecisionalso'] = 'Sua decisão também vale para: {$a}';
 $string['drawerfiles'] = 'Arquivos';
 $string['drawergap'] = 'Intervalo de {$a} dias até o registro seguinte';
 $string['drawerhistory'] = 'Histórico';

@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Version 2026100530: the inspection drawer names, beside "Verify or reject", the other competencies the decision counts
+  for. An evidence linked to several was decided on there with no word of the others.
+- In the same version, a data request of a verifier or a dossier issuer finds and exports, in the system context, what
+  they did about a worker whose account was deleted. Their deletion still leaves the worker's rows.
+- In the same version, two components of the hub's list are split to pass the lint; nothing on the page changes.
 - Version 2026100529: a verified evidence no longer proves a competency it was linked to after the verification. Under a
   policy that requires verified evidence, such a link sends the decision back to pending, as an edit does, unless
   whoever linked it may decide on the evidence; the verifiers are asked again. A link to a competency that does not

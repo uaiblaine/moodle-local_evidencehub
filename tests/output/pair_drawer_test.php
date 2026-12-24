@@ -714,6 +714,65 @@ final class pair_drawer_test extends \advanced_testcase {
     }
 
     /**
+     * A decision counts for every competency the evidence is linked to: beside its button the verifier reads the
+     * others, plain and escaped once. Nothing is said of an evidence linked to this one alone, nor to whoever may
+     * not decide.
+     *
+     * @return void
+     */
+    public function test_the_verify_button_names_the_other_competencies(): void {
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $framework = $generator->create_framework();
+        $others = [];
+        foreach (['Work at height', 'Fire & rescue'] as $name) {
+            $others[] = $generator->create_competency([
+                'competencyframeworkid' => $framework->get('id'),
+                'shortname' => $name,
+            ])->get('id');
+        }
+        $shared = $this->linked([], 'Shared');
+        $alone = $this->linked([], 'Alone');
+        $bare = $this->linked(null, 'Bare');
+        foreach ($others as $competencyid) {
+            foreach ([$shared, $bare] as $evidence) {
+                $generator->create_user_evidence_competency([
+                    'userevidenceid' => $evidence->userevidenceid,
+                    'competencyid' => $competencyid,
+                ]);
+            }
+        }
+        $sensitive = $this->linked(['typeid' => $this->type_id('aso')], 'Health');
+        $generator->create_user_evidence_competency([
+            'userevidenceid' => $sensitive->userevidenceid,
+            'competencyid' => $others[0],
+        ]);
+        $this->recompute();
+        $sentence = 'Your decision also counts for: Fire & rescue, Work at height';
+
+        $verifier = $this->viewer(array_merge(self::READER, ['local/evidencehub:verify']));
+        $this->setUser($verifier);
+        $data = $this->export();
+        $shown = fn(array $data): array => array_filter(array_column($data['history'], 'alsocounts', 'userevidenceid'));
+        $this->assertSame([$shared->userevidenceid => $sentence], $shown($data));
+        $html = $this->render($data);
+        preg_match_all('~data-region="also-counts">([^<]*)<~', $html, $matches);
+        $this->assertSame([s($sentence)], $matches[1]);
+
+        // Whoever reads the details of the sensitive evidence decides on it, and is told the same.
+        $this->grant($verifier, ['local/evidencehub:viewsensitive']);
+        $this->assertEqualsCanonicalizing(
+            [$shared->userevidenceid, $sensitive->userevidenceid],
+            array_keys($shown($this->export()))
+        );
+
+        $this->setUser($this->viewer(self::READER));
+        $data = $this->export();
+        $this->assertSame([], $shown($data));
+        $this->assertStringNotContainsString('also-counts', $this->render($data));
+        $this->assertArrayHasKey($alone->userevidenceid, $data['byid']);
+    }
+
+    /**
      * The drawer states the pair as of today: past its expiry it reads expired before the task rewrites the status.
      *
      * @return void

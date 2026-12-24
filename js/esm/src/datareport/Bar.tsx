@@ -128,6 +128,27 @@ const ViewLinks = ({links, tableurl, label}: {links: ViewLink[], tableurl: strin
 };
 
 /**
+ * How many rows there are. At the narrow step the visible count is the bare number; the full sentence stays for
+ * assistive technology.
+ *
+ * @param {object} props The strings, the count (null before the first answer) and whether the bar is at its narrow step.
+ * @returns {object} The count's text.
+ */
+const Count = ({labels, total, narrow}: {labels: Record<string, string>, total: number | null, narrow: boolean}): ReactElement => {
+    if (total === null) {
+        return <>…</>;
+    }
+    const full = fillCount(labels, 'count', total, num(total));
+
+    return narrow ? (
+        <>
+            <span aria-hidden="true">{num(total)}</span>
+            <span className="visually-hidden">{full}</span>
+        </>
+    ) : <>{full}</>;
+};
+
+/**
  * The bar.
  *
  * @param {object} props See BarProps.
@@ -302,15 +323,6 @@ export const Bar = (props: BarProps): ReactElement => {
     const searchchip = searched && !searchopen;
     const chipcount = chips.length + (searchchip ? 1 : 0);
 
-    // At the narrow step the visible count is the bare number; the full sentence stays for assistive technology.
-    const fullcount = props.total === null ? '…' : fillCount(labels, 'count', props.total, num(props.total));
-    const countText = props.total !== null && props.narrow ? (
-        <>
-            <span aria-hidden="true">{num(props.total)}</span>
-            <span className="visually-hidden">{fullcount}</span>
-        </>
-    ) : fullcount;
-
     /**
      * One icon button of the capsule.
      *
@@ -367,7 +379,7 @@ export const Bar = (props: BarProps): ReactElement => {
             <div className="local-evidencehub-rview-bar-controls">
                 <div className="local-evidencehub-rview-bar-cluster">
                     <span className="local-evidencehub-rview-bar-count" data-region="local-evidencehub-total" aria-live="polite">
-                        {countText}
+                        <Count labels={labels} total={props.total} narrow={props.narrow} />
                     </span>
                     <div className="local-evidencehub-rview-capsule">
                         {iconbutton('filters', 'filter', filtersname, badge)}

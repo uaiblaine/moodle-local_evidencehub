@@ -1,1 +1,1 @@
-s/\n(\s*)if \(\$own\) \{\n(\s*static::export_statuses)/\n$1if (true) {\n$2/;
+s/if \(self::subject_of\(\$context, \$userid\) === \$userid\) \{(\s+static::export_statuses)/if (true) {$1/;
