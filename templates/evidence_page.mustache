@@ -106,43 +106,45 @@
     <section class="local-evidencehub-shared mt-4" aria-labelledby="local-evidencehub-shared-{{uniqid}}">
         <h3 id="local-evidencehub-shared-{{uniqid}}" class="h5">{{#str}} shareddossiers, local_evidencehub {{/str}}</h3>
         {{#hasdossiers}}
-        <table class="table generaltable local-evidencehub-shared-table">
-            <thead>
-                <tr>
-                    <th scope="col">{{#str}} shareddossierswhen, local_evidencehub {{/str}}</th>
-                    <th scope="col">{{#str}} shareddossiersby, local_evidencehub {{/str}}</th>
-                    <th scope="col">{{#str}} template, local_evidencehub {{/str}}</th>
-                    <th scope="col">{{#str}} status, local_evidencehub {{/str}}</th>
-                    <th scope="col"><span class="visually-hidden">{{#str}} dossierrevoke, local_evidencehub {{/str}}</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                {{#dossiers}}
-                <tr data-dossierid="{{id}}">
-                    <td>{{created}}</td>
-                    <td>{{createdby}}</td>
-                    <td>{{template}}</td>
-                    <td>
-                        {{#revoked}}<span class="badge bg-danger text-white">{{revokedlabel}}</span>{{/revoked}}
-                        {{^revoked}}<span class="badge bg-success text-white">{{#str}} dossiervalid, local_evidencehub {{/str}}</span>{{/revoked}}
-                    </td>
-                    <td>
-                        {{#canrevoke}}
-                        <form method="post" action="{{actionurl}}">
-                            <input type="hidden" name="sesskey" value="{{sesskey}}">
-                            <input type="hidden" name="action" value="revokedossier">
-                            <input type="hidden" name="dossierid" value="{{id}}">
-                            <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="{{revokelabel}}"
-                                data-modal="confirmation" data-modal-type="delete" data-modal-content="{{revokeconfirm}}"
-                                data-modal-title-str='["dossierrevoke", "local_evidencehub"]'
-                                data-modal-yes-button-str='["dossierrevoke", "local_evidencehub"]'>{{#str}} dossierrevoke, local_evidencehub {{/str}}</button>
-                        </form>
-                        {{/canrevoke}}
-                    </td>
-                </tr>
-                {{/dossiers}}
-            </tbody>
-        </table>
+        <div class="table-responsive position-relative">
+            <table class="table generaltable local-evidencehub-shared-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} shareddossierswhen, local_evidencehub {{/str}}</th>
+                        <th scope="col">{{#str}} shareddossiersby, local_evidencehub {{/str}}</th>
+                        <th scope="col">{{#str}} template, local_evidencehub {{/str}}</th>
+                        <th scope="col">{{#str}} status, local_evidencehub {{/str}}</th>
+                        <th scope="col"><span class="visually-hidden">{{#str}} dossierrevoke, local_evidencehub {{/str}}</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#dossiers}}
+                    <tr data-dossierid="{{id}}">
+                        <td>{{created}}</td>
+                        <td>{{createdby}}</td>
+                        <td>{{template}}</td>
+                        <td>
+                            {{#revoked}}<span class="badge bg-danger text-white">{{revokedlabel}}</span>{{/revoked}}
+                            {{^revoked}}<span class="badge bg-success text-white">{{#str}} dossiervalid, local_evidencehub {{/str}}</span>{{/revoked}}
+                        </td>
+                        <td>
+                            {{#canrevoke}}
+                            <form method="post" action="{{actionurl}}">
+                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                <input type="hidden" name="action" value="revokedossier">
+                                <input type="hidden" name="dossierid" value="{{id}}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="{{revokelabel}}"
+                                    data-modal="confirmation" data-modal-type="delete" data-modal-content="{{revokeconfirm}}"
+                                    data-modal-title-str='["dossierrevoke", "local_evidencehub"]'
+                                    data-modal-yes-button-str='["dossierrevoke", "local_evidencehub"]'>{{#str}} dossierrevoke, local_evidencehub {{/str}}</button>
+                            </form>
+                            {{/canrevoke}}
+                        </td>
+                    </tr>
+                    {{/dossiers}}
+                </tbody>
+            </table>
+        </div>
         {{/hasdossiers}}
         {{^hasdossiers}}
         <p class="text-muted">{{#str}} shareddossiersnone, local_evidencehub {{/str}}</p>

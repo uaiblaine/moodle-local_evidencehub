@@ -207,6 +207,10 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
 - **The matrix renders without layout shift**: server-rendered cells, a fixed table layout, text or pix icons
   only; `tests/behat/matrix.feature` measures it (notes). A status has its own sign there (`hub_matrix_page::mark()`),
   never a colour alone.
+- **Every table stands in a scrolling box that is also positioned** (`table-responsive position-relative`, the matrix's
+  own box; `narrow_screen_test`): an unpositioned one does not clip `.visually-hidden` texts, and the page scrolls.
+- **`evidence.php` asks core for the worker's menu only with messaging on or `moodle/user:viewdetails`**: without
+  either the menu may be empty, and the forum's `extend_navigation_user` callback warns on an empty one.
 - **The report's cached figures never rest on a TTL**: generations retire them (`hubgeneration`,
   `reportgeneration`), replaced by the status, plan, cohort, user and details events (the definition's one-day
   TTL only bounds dead keys); core fires no event for a template's competencies, so the key reads

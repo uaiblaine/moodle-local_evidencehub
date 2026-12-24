@@ -45,24 +45,26 @@
 }}
 <div class="local-evidencehub-frameworks">
     {{#hasframeworks}}
-    <table class="table generaltable">
-        <thead>
-            <tr>
-                <th scope="col">{{#str}} framework, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} idnumber {{/str}}</th>
-                <th scope="col">{{#str}} context {{/str}}</th>
-            </tr>
-        </thead>
-        <tbody>
-            {{#frameworks}}
-            <tr>
-                <td><a href="{{url}}">{{name}}</a></td>
-                <td>{{idnumber}}</td>
-                <td>{{contextname}}</td>
-            </tr>
-            {{/frameworks}}
-        </tbody>
-    </table>
+    <div class="table-responsive position-relative">
+        <table class="table generaltable">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} framework, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} idnumber {{/str}}</th>
+                    <th scope="col">{{#str}} context {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#frameworks}}
+                <tr>
+                    <td><a href="{{url}}">{{name}}</a></td>
+                    <td>{{idnumber}}</td>
+                    <td>{{contextname}}</td>
+                </tr>
+                {{/frameworks}}
+            </tbody>
+        </table>
+    </div>
     {{/hasframeworks}}
     {{^hasframeworks}}
     <p class="text-muted">{{#str}} nopolicyframeworks, local_evidencehub {{/str}}</p>

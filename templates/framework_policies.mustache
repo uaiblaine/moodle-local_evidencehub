@@ -79,7 +79,7 @@
 <div class="local-evidencehub-policies" data-region="local-evidencehub-policies" data-frameworkid="{{frameworkid}}">
     <h3 class="h4">{{#str}} frameworkpolicy, local_evidencehub {{/str}}</h3>
     {{#policy}}
-    <dl class="row local-evidencehub-policy">
+    <dl class="row gx-2 local-evidencehub-policy">
         <dt class="col-sm-3">{{#str}} kind, local_evidencehub {{/str}}</dt>
         <dd class="col-sm-9">{{kind}}</dd>
         <dt class="col-sm-3">{{#str}} requireverified, local_evidencehub {{/str}}</dt>
@@ -104,59 +104,61 @@
 
     <h3 class="h4">{{#str}} competencypolicies, local_evidencehub {{/str}}</h3>
     {{#hascompetencies}}
-    <table class="table generaltable local-evidencehub-competencies">
-        <thead>
-            <tr>
-                <th scope="col">{{#str}} competency, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} kind, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} requireverified, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} minhours, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} alerts, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} gracedays, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} cyclemonths, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} onexpiry, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} source, local_evidencehub {{/str}}</th>
-                <th scope="col">{{#str}} actions {{/str}}</th>
-            </tr>
-        </thead>
-        <tbody>
-            {{#competencies}}
-            <tr data-region="competency-policy" data-competencyid="{{id}}">
-                <td>{{name}} {{#idnumber}}<span class="text-muted small">{{idnumber}}</span>{{/idnumber}}</td>
-                {{#policy}}
-                <td>{{kind}}</td>
-                <td>{{requireverified}}</td>
-                <td>{{minhours}}</td>
-                <td>{{alerts}}</td>
-                <td>{{gracedays}}</td>
-                <td>{{cyclemonths}}</td>
-                <td>{{onexpiry}}</td>
-                <td>{{source}}</td>
-                {{/policy}}
-                <td>
-                    <div class="d-flex flex-wrap">
-                    {{#isoverride}}
-                        <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="policy" data-competencyid="{{id}}" aria-label="{{editlabel}}">{{#str}} actioneditoverride, local_evidencehub {{/str}}</button>
-                        <form method="post" action="{{actionurl}}" class="mb-1">
-                            <input type="hidden" name="frameworkid" value="{{frameworkid}}">
-                            <input type="hidden" name="competencyid" value="{{id}}">
-                            <input type="hidden" name="action" value="removeoverride">
-                            <input type="hidden" name="sesskey" value="{{sesskey}}">
-                            <button type="submit" aria-label="{{removelabel}}"
-                                data-modal="confirmation" data-modal-type="delete" data-modal-content="{{removeconfirm}}"
-                                class="btn btn-link btn-sm" data-modal-title-str='["actionremoveoverride", "local_evidencehub"]'
-                                data-modal-yes-button-str='["actionremoveoverride", "local_evidencehub"]'>{{#str}} actionremoveoverride, local_evidencehub {{/str}}</button>
-                        </form>
-                    {{/isoverride}}
-                    {{^isoverride}}
-                        <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="policy" data-competencyid="{{id}}" aria-label="{{overridelabel}}">{{#str}} actionoverride, local_evidencehub {{/str}}</button>
-                    {{/isoverride}}
-                    </div>
-                </td>
-            </tr>
-            {{/competencies}}
-        </tbody>
-    </table>
+    <div class="table-responsive position-relative">
+        <table class="table generaltable local-evidencehub-competencies">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} competency, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} kind, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} requireverified, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} minhours, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} alerts, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} gracedays, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} cyclemonths, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} onexpiry, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} source, local_evidencehub {{/str}}</th>
+                    <th scope="col">{{#str}} actions {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#competencies}}
+                <tr data-region="competency-policy" data-competencyid="{{id}}">
+                    <td>{{name}} {{#idnumber}}<span class="text-muted small">{{idnumber}}</span>{{/idnumber}}</td>
+                    {{#policy}}
+                    <td>{{kind}}</td>
+                    <td>{{requireverified}}</td>
+                    <td>{{minhours}}</td>
+                    <td>{{alerts}}</td>
+                    <td>{{gracedays}}</td>
+                    <td>{{cyclemonths}}</td>
+                    <td>{{onexpiry}}</td>
+                    <td>{{source}}</td>
+                    {{/policy}}
+                    <td>
+                        <div class="d-flex flex-wrap">
+                        {{#isoverride}}
+                            <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="policy" data-competencyid="{{id}}" aria-label="{{editlabel}}">{{#str}} actioneditoverride, local_evidencehub {{/str}}</button>
+                            <form method="post" action="{{actionurl}}" class="mb-1">
+                                <input type="hidden" name="frameworkid" value="{{frameworkid}}">
+                                <input type="hidden" name="competencyid" value="{{id}}">
+                                <input type="hidden" name="action" value="removeoverride">
+                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                <button type="submit" aria-label="{{removelabel}}"
+                                    data-modal="confirmation" data-modal-type="delete" data-modal-content="{{removeconfirm}}"
+                                    class="btn btn-link btn-sm" data-modal-title-str='["actionremoveoverride", "local_evidencehub"]'
+                                    data-modal-yes-button-str='["actionremoveoverride", "local_evidencehub"]'>{{#str}} actionremoveoverride, local_evidencehub {{/str}}</button>
+                            </form>
+                        {{/isoverride}}
+                        {{^isoverride}}
+                            <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="policy" data-competencyid="{{id}}" aria-label="{{overridelabel}}">{{#str}} actionoverride, local_evidencehub {{/str}}</button>
+                        {{/isoverride}}
+                        </div>
+                    </td>
+                </tr>
+                {{/competencies}}
+            </tbody>
+        </table>
+    </div>
     {{/hascompetencies}}
     {{^hascompetencies}}
     <p class="text-muted">{{#str}} nocompetencies, local_evidencehub {{/str}}</p>
