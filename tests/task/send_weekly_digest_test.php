@@ -193,13 +193,15 @@ final class send_weekly_digest_test extends \advanced_testcase {
     }
 
     /**
-     * A mentor whose workers are all compliant gets nothing; one with something to report does.
+     * A mentor whose workers are all compliant gets nothing; one with something to report does, about the workers
+     * who are behind alone.
      *
      * @return void
      */
     public function test_a_mentor_with_nothing_to_report_gets_none(): void {
-        $compliant = $this->worker($this->templateid);
-        $behind = $this->worker($this->templateid);
+        // Names of their own: the generator may draw the same one for both.
+        $compliant = $this->worker($this->templateid, ['firstname' => 'Compliant', 'lastname' => 'Worker']);
+        $behind = $this->worker($this->templateid, ['firstname' => 'Behind', 'lastname' => 'Worker']);
         foreach ($this->competencyids as $index => $competencyid) {
             $this->status_row((int) $compliant->id, $competencyid, status::STATUS_VALID, 20280101);
             $status = $index === 0 ? status::STATUS_EXPIRED : status::STATUS_VALID;
@@ -207,12 +209,16 @@ final class send_weekly_digest_test extends \advanced_testcase {
         }
         $capabilities = ['local/evidencehub:receivealerts', 'moodle/competency:userevidenceview'];
         $quiet = $this->mentor([$compliant], $capabilities);
-        $told = $this->mentor([$behind], $capabilities);
+        $told = $this->mentor([$compliant, $behind], $capabilities);
 
         $digests = $this->run_digest();
         $this->assertArrayNotHasKey((int) $quiet->id, $digests);
         $this->assertSame([(int) $told->id], array_keys($digests));
-        $this->assertStringContainsString(fullname($behind) . ' (2 compliant)', $digests[(int) $told->id]->fullmessage);
+        $body = $digests[(int) $told->id]->fullmessage;
+        $this->assertStringContainsString(fullname($behind) . ' (2 compliant)', $body);
+        $this->assertStringNotContainsString(fullname($compliant), $body);
+        // The task logs a digest that fails and goes on, so only a direct call tells "nothing to send" from an error.
+        $this->assertFalse((new digest())->send((int) $quiet->id));
     }
 
     /**
