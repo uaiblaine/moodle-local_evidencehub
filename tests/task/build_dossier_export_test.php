@@ -409,4 +409,82 @@ final class build_dossier_export_test extends \advanced_testcase {
         $export = $this->queue_and_run([(int) $this->workers['b']->id]);
         $this->assertSame([0, 0], [(int) $export->hassensitive, (int) $export->hassensitivefiles]);
     }
+
+    /**
+     * Run the task of a queued export again after its process died, from a state the first run left.
+     *
+     * @param \stdClass $export The export row.
+     * @param int $status The state it was left in.
+     * @return array [the export row after the run, the subjects of the messages sent, the events].
+     */
+    private function rerun(\stdClass $export, int $status): array {
+        global $DB;
+        $DB->set_field(dossier_export::TABLE, 'status', $status, ['id' => $export->id]);
+        $messages = $this->redirectMessages();
+        $events = $this->redirectEvents();
+        $task = new build_dossier_export();
+        $task->set_custom_data(['exportid' => (int) $export->id, 'contextid' => $export->contextid, 'userids' => []]);
+        ob_start();
+        $task->execute();
+        ob_end_clean();
+        $subjects = array_map(fn($message): string => $message->subject, $messages->get_messages());
+        $messages->close();
+        $events->close();
+        return [
+            $DB->get_record(dossier_export::TABLE, ['id' => $export->id], '*', MUST_EXIST),
+            $subjects,
+            array_map(get_class(...), $events->get_events()),
+        ];
+    }
+
+    /**
+     * An export whose process was killed while it was built fails when core runs its task again, and its requester is
+     * told and may ask for another; it is not built a second time. The controls: an expired or a failed export is left
+     * alone.
+     *
+     * @return void
+     */
+    public function test_a_killed_build_is_reported(): void {
+        global $DB;
+        set_config('maxqueuedexports', 1, 'local_evidencehub');
+        $requester = $this->requester(array_values($this->workers));
+        $this->setUser($requester);
+        $context = \context_system::instance();
+        $export = dossier_export::queue($context, $this->templateid, [(int) $this->workers['a']->id]);
+
+        foreach ([export::STATUS_EXPIRED, export::STATUS_FAILED] as $status) {
+            [$after, $subjects] = $this->rerun($export, $status);
+            $this->assertSame([$status, []], [(int) $after->status, $subjects]);
+        }
+
+        [$after, $subjects, $events] = $this->rerun($export, export::STATUS_RUNNING);
+        $this->assertSame(export::STATUS_FAILED, (int) $after->status);
+        $this->assertSame([get_string('dossierfailedsubject', 'local_evidencehub')], $subjects);
+        $this->assertContains(dossier_export_failed::class, $events);
+        $this->assertSame(0, $DB->count_records(dossier::TABLE));
+        $this->assertNotEmpty(dossier_export::queue($context, $this->templateid, [(int) $this->workers['a']->id])->id);
+    }
+
+    /**
+     * An export committed by a process that died before it said so is announced when core runs its task again; one whose
+     * file is gone announces nothing.
+     *
+     * @return void
+     */
+    public function test_a_done_export_is_announced_by_the_next_run(): void {
+        $requester = $this->requester(array_values($this->workers));
+        $this->setUser($requester);
+        $export = $this->queue_and_run([(int) $this->workers['a']->id]);
+        $this->assertSame(export::STATUS_DONE, (int) $export->status);
+
+        $this->setUser($requester);
+        [$after, $subjects, $events] = $this->rerun($export, export::STATUS_DONE);
+        $this->assertSame(export::STATUS_DONE, (int) $after->status);
+        $this->assertSame([get_string('dossierreadysubject', 'local_evidencehub')], $subjects);
+        $this->assertContains(dossier_exported::class, $events);
+
+        $this->stored($export)[0]->delete();
+        [$after, $subjects] = $this->rerun($export, export::STATUS_DONE);
+        $this->assertSame([export::STATUS_DONE, []], [(int) $after->status, $subjects]);
+    }
 }

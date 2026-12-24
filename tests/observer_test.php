@@ -63,6 +63,8 @@ final class observer_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        // PostgreSQL runs each test inside a transaction, which holds back the observers that recompute until it ends.
+        $this->preventResetByRollback();
         set_config('enabled', 1, 'core_competency');
         $this->worker = $this->user_with();
         $this->verifier = $this->user_with([
@@ -631,5 +633,77 @@ final class observer_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists(details::TABLE, ['id' => $meta->id]), 'The details outlived the evidence.');
         $this->assertTrue($DB->record_exists(details::TABLE, ['id' => $other->id]));
         $this->assertSame(2, $DB->count_records('local_evidencehub_audit', ['metaid' => $meta->id]));
+    }
+
+    /**
+     * An owner's edit in tool_lp, which core announces outside any transaction, is judged before its pairs are worked
+     * out: they no longer count the decision it took back.
+     *
+     * @return void
+     */
+    public function test_an_edit_recomputes_after_its_reset(): void {
+        [$meta, $competencyid] = $this->verified_for_a_competency();
+        $this->setUser($this->worker);
+        $this->rename_in_tool_lp($meta);
+        $this->assertSame(status::STATUS_UNVERIFIED, $this->status_of($competencyid));
+    }
+
+    /**
+     * Whatever a transaction changes is recomputed once it committed, never inside it: the lock of a recomputation
+     * covers its own commit, and its failure cannot roll the change back. A change that rolls back recomputes nothing.
+     *
+     * @return void
+     */
+    public function test_nothing_is_recomputed_inside_a_transaction(): void {
+        global $DB;
+        [, $competency] = $this->competency();
+        $competencyid = (int) $competency->get('id');
+        $ue = $this->evidence_of((int) $this->worker->id);
+        $this->setAdminUser();
+
+        $transaction = $DB->start_delegated_transaction();
+        api::create_user_evidence_competency($ue, $competencyid);
+        $meta = details::save($ue, $this->details_data(['expirydate' => 20990115]));
+        api::update_user_evidence((object) ['id' => (int) $ue->get('id'), 'name' => 'Renamed']);
+        api::grade_competency((int) $this->worker->id, $competencyid, 4);
+        $this->setUser($this->verifier);
+        details::verify((int) $meta->id, $this->seen((int) $meta->id));
+        $this->assertNull($this->status_of($competencyid), 'A pair was recomputed inside the transaction.');
+        $transaction->allow_commit();
+        $this->assertSame(status::STATUS_VALID, $this->status_of($competencyid));
+
+        [, $second] = $this->competency();
+        $this->setAdminUser();
+        $transaction = $DB->start_delegated_transaction();
+        api::create_user_evidence_competency($ue, (int) $second->get('id'));
+        try {
+            $transaction->rollback(new \moodle_exception('error'));
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error', $e->errorcode);
+        }
+        $this->assertNull($this->status_of((int) $second->get('id')));
+    }
+
+    /**
+     * A pair whose queued recomputation is already running is queued again, since that run may have read it before
+     * this change; while the queued one still waits, once is enough.
+     *
+     * @return void
+     */
+    public function test_a_running_recomputation_does_not_stand_for_a_later_one(): void {
+        global $DB;
+        [, $competency] = $this->competency();
+        $competencyid = (int) $competency->get('id');
+        $queued = fn(): int => count(\core\task\manager::get_adhoc_tasks(recompute_scope::class));
+        $ask = fn() => held_lock_factory::while_held(
+            [(int) $this->worker->id],
+            fn() => status_repository::recompute_or_queue((int) $this->worker->id, $competencyid)
+        );
+        $ask();
+        $ask();
+        $this->assertSame(1, $queued());
+        $DB->set_field('task_adhoc', 'timestarted', time(), ['classname' => '\\' . recompute_scope::class]);
+        $ask();
+        $this->assertSame(2, $queued());
     }
 }

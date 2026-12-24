@@ -42,7 +42,7 @@
     * hashistory, history - Every linked evidence: userevidenceid, name, viewurl, metaid, hasdetails,
       restricted, typename, state, statelabel, interval, issuedate, expirydate, noexpiry, issuer,
       hours, verifylabel, verifybadge, decidedby, gap, canverify, digest
-      (with canverify), canedit.
+      (with canverify), canedit; decidelabel and editlabel name the evidence in the two buttons' names.
     * hasaudit, audit - date, action, actor, evidence, note.
     * footer - When the status was computed and its next change.
 
@@ -78,13 +78,15 @@
             "hasdetails": true, "restricted": false, "typename": "Regulatory training certificate (NR)",
             "state": "inforce", "statelabel": "In force", "interval": "2024-11-20 → 2026-11-16",
             "issuer": "Training centre", "hours": "8", "verifylabel": "Verified", "verifybadge": "bg-success text-white",
-            "gap": "", "canverify": true, "digest": "9f86d081884c7d65", "canedit": true
+            "gap": "", "canverify": true, "digest": "9f86d081884c7d65", "canedit": true,
+            "decidelabel": "Verify or reject: Recycling 2024", "editlabel": "Edit details: Recycling 2024"
         }, {
             "userevidenceid": 5, "name": "Initial training", "viewurl": "https://example.com/", "metaid": 2,
             "hasdetails": true, "restricted": false, "typename": "Regulatory training certificate (NR)",
             "state": "expired", "statelabel": "Expired", "interval": "2022-10-03 → 2024-10-03",
             "issuer": "Training centre", "hours": "8", "verifylabel": "Verified", "verifybadge": "bg-success text-white",
-            "gap": "Gap of 47 days before the next record", "canverify": true, "digest": "9f86d081884c7d65", "canedit": true
+            "gap": "Gap of 47 days before the next record", "canverify": true, "digest": "9f86d081884c7d65", "canedit": true,
+            "decidelabel": "Verify or reject: Initial training", "editlabel": "Edit details: Initial training"
         }],
         "hasaudit": true,
         "audit": [{"date": "22/11/24, 10:00", "action": "Verified", "actor": "Mia Manager", "evidence": "Recycling 2024", "note": ""}],
@@ -201,10 +203,10 @@
                 {{/restricted}}
                 <div class="d-flex flex-wrap gap-2">
                     {{#canverify}}
-                    <button type="button" class="btn btn-secondary btn-sm" data-action="verify" data-id="{{metaid}}" data-digest="{{digest}}">{{#str}} actionverify, local_evidencehub {{/str}}</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-action="verify" data-id="{{metaid}}" data-digest="{{digest}}" aria-label="{{decidelabel}}">{{#str}} actionverify, local_evidencehub {{/str}}</button>
                     {{/canverify}}
                     {{#canedit}}
-                    <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="{{userevidenceid}}">{{#str}} actioneditdetails, local_evidencehub {{/str}}</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="{{userevidenceid}}" aria-label="{{editlabel}}">{{#str}} actioneditdetails, local_evidencehub {{/str}}</button>
                     {{/canedit}}
                 </div>
             </li>

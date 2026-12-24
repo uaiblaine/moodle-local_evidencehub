@@ -1,4 +1,4 @@
-import{requireAsync as t}from"@moodle/lms/core/amd";/**
+import{requireAsync as n}from"@moodle/lms/core/amd";/**
  * The one door from the hub's ES modules to the plugin's AMD drawer.
  *
  * A component cannot import an AMD module: the import map Moodle serves resolves `@moodle/lms/`, react and
@@ -10,4 +10,4 @@ import{requireAsync as t}from"@moodle/lms/core/amd";/**
  * @module     local_evidencehub/hub/amd
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const n=async e=>(await t("core/first"),t(e)),d=async(e,r,i)=>{try{await(await n("local_evidencehub/drawer")).open(e,r,i)}catch(o){try{(await n("core/notification")).exception(o)}catch{window.console.error(o)}}};export{d as inspect,n as load};
+ */const t=async e=>(await n("core/first"),n(e)),u=async(e,r,i,a)=>{try{await(await t("local_evidencehub/drawer")).open(e,r,i,a)}catch(o){try{(await t("core/notification")).exception(o)}catch{window.console.error(o)}}};export{u as inspect,t as load};

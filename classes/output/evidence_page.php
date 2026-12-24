@@ -80,10 +80,15 @@ class evidence_page implements renderable, templatable {
         $items = [];
         foreach ($evidence as $ue) {
             $id = (int) $ue->get('id');
+            // Plain spellings throughout: the template's double stashes escape them once.
+            $name = plaintext::format($ue->get('name'), $context);
             $item = [
                 'id' => $id,
-                // Plain spellings throughout: the template's double stashes escape them once.
-                'name' => plaintext::format($ue->get('name'), $context),
+                'name' => $name,
+                'editlabel' => action_label::of(get_string('actionedit', 'local_evidencehub'), $name),
+                'completelabel' => action_label::of(get_string('actioncomplete', 'local_evidencehub'), $name),
+                'decidelabel' => action_label::of(get_string('actionverify', 'local_evidencehub'), $name),
+                'linklabel' => action_label::of(get_string('actionlink', 'local_evidencehub'), $name),
                 'viewurl' => (new \moodle_url('/admin/tool/lp/user_evidence.php', ['id' => $id]))->out(false),
                 'canedit' => $canmanage,
                 'hasdetails' => false,
@@ -163,7 +168,8 @@ class evidence_page implements renderable, templatable {
     /**
      * The dossiers issued about the worker (LGPD art. 18: whom their data was shared with), newest first.
      *
-     * @return array List of [id, created, createdby, template, revoked, revokedon, revokedlabel, canrevoke, revokelabel].
+     * @return array List of [id, created, createdby, template, revoked, revokedon, revokedlabel, canrevoke, revokelabel,
+     *     revokeconfirm].
      */
     private function dossiers(): array {
         $format = get_string('strftimedatetimeshort', 'core_langconfig');
@@ -184,6 +190,7 @@ class evidence_page implements renderable, templatable {
             $created = userdate((int) $record->timecreated, $format);
             $revoked = (int) $record->revoked === 1;
             $revokedon = $revoked && $record->timerevoked ? userdate((int) $record->timerevoked, $format) : '';
+            $named = (object) ['template' => $template, 'created' => $created];
             $dossiers[] = [
                 'id' => (int) $record->id,
                 'created' => $created,
@@ -193,10 +200,9 @@ class evidence_page implements renderable, templatable {
                 'revokedon' => $revokedon,
                 'revokedlabel' => $revoked ? get_string('dossierrevokedon', 'local_evidencehub', $revokedon) : '',
                 'canrevoke' => !$revoked && dossier::can_revoke($record),
-                'revokelabel' => get_string('dossierrevokelabel', 'local_evidencehub', (object) [
-                    'template' => $template,
-                    'created' => $created,
-                ]),
+                'revokelabel' => get_string('dossierrevokelabel', 'local_evidencehub', $named),
+                // Core's confirmation (core/utility) prints it as HTML; the attribute it travels in is escaped apart.
+                'revokeconfirm' => s(get_string('dossierrevokeconfirm', 'local_evidencehub', $named)),
             ];
         }
         return $dossiers;

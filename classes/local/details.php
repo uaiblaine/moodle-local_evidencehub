@@ -211,7 +211,8 @@ final class details {
      *
      * @param \stdClass $meta The meta row; changed in place when it resets.
      * @param int $actorid Who changed the evidence.
-     * @return bool Whether the caller may go on; false when the reset is queued, and the recomputation with it.
+     * @return bool Whether the caller may go on; false when the reset is queued, and the recomputation with it
+     *     ({@see self::reset_is_queued()}).
      */
     public static function apply_edit_rule_or_queue(\stdClass $meta, int $actorid): bool {
         try {
@@ -228,6 +229,21 @@ final class details {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether a reset of these details waits in the queue: their decision stands only until it runs.
+     *
+     * @param int $metaid The meta row.
+     * @return bool
+     */
+    public static function reset_is_queued(int $metaid): bool {
+        foreach (\core\task\manager::get_adhoc_tasks(reset_decision::class) as $task) {
+            if ((int) ($task->get_custom_data()->metaid ?? 0) === $metaid) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

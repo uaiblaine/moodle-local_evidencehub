@@ -65,10 +65,16 @@ class framework_policies implements renderable, templatable {
         $competencies = [];
         foreach ($records as $record) {
             $resolved = policy::resolve_from($rows, (int) $record->id);
+            // Plain spellings: the template's double stashes escape them once.
+            $name = plaintext::format($record->shortname, $context);
             $competencies[] = [
                 'id' => (int) $record->id,
-                // Plain spellings: the template's double stashes escape them once.
-                'name' => plaintext::format($record->shortname, $context),
+                'name' => $name,
+                'overridelabel' => action_label::of(get_string('actionoverride', 'local_evidencehub'), $name),
+                'editlabel' => action_label::of(get_string('actioneditoverride', 'local_evidencehub'), $name),
+                'removelabel' => action_label::of(get_string('actionremoveoverride', 'local_evidencehub'), $name),
+                // Core's confirmation (core/utility) prints it as HTML; the attribute it travels in is escaped apart.
+                'removeconfirm' => s(get_string('actionremoveoverrideconfirm', 'local_evidencehub', $name)),
                 'idnumber' => $record->idnumber,
                 'isoverride' => $resolved->source === policy::SOURCE_COMPETENCY,
                 'policy' => policy_frameworks::summary($resolved),

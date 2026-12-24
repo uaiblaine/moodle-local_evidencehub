@@ -30,3 +30,10 @@ Feature: Validity policies
     Then I should see "This competency" in the "Heights" "table_row"
     And I should see "Technical" in the "Heights" "table_row"
     And I should see "The framework" in the "Fire" "table_row"
+    # Removing the override asks first; the framework's policy applies again.
+    When I click on "Remove override" "button" in the "Heights" "table_row"
+    And I click on "Cancel" "button" in the "Remove override" "dialogue"
+    Then I should see "This competency" in the "Heights" "table_row"
+    When I click on "Remove override" "button" in the "Heights" "table_row"
+    And I click on "Remove override" "button" in the "Remove override" "dialogue"
+    Then I should see "The framework" in the "Heights" "table_row"

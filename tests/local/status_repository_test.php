@@ -638,6 +638,8 @@ final class status_repository_test extends \advanced_testcase {
      * @return void
      */
     public function test_the_row_stores_the_deciding_types_sensitive_flag(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $meta = $this->linked(['typeid' => $this->type_id('nrcertificate')]);
         $this->recompute();
         $this->assertSame([(int) $meta->id, 0], [(int) $this->row()->metaid, (int) $this->row()->issensitive]);
@@ -774,6 +776,8 @@ final class status_repository_test extends \advanced_testcase {
      * @return void
      */
     public function test_a_details_change_retires_the_report_summary(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $meta = $this->linked(['typeid' => $this->type_id('nrcertificate')]);
         $this->recompute();
         $row = $this->row();
@@ -804,6 +808,8 @@ final class status_repository_test extends \advanced_testcase {
      * @return void
      */
     public function test_a_change_of_sensitivity_alone_retires_the_kpis(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $meta = $this->linked(['typeid' => $this->type_id('nrcertificate')]);
         $this->recompute();
         $generation = hub_kpis::generation();

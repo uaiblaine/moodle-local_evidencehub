@@ -48,7 +48,7 @@ class hub_matrix_page implements renderable, templatable {
     /** @var string The value of index.php's view parameter that renders the matrix. */
     public const string VIEW = 'matrix';
 
-    /** @var int The page from which on a request is read as the last page: a bound, not a limit anyone meets. */
+    /** @var int The highest page asked for: a bound on the number alone, the page shown is never past the last. */
     private const int MAX_PAGE = 100000;
 
     /** @var int Workers per page, one of reportengine::PERPAGES. */
@@ -121,7 +121,9 @@ class hub_matrix_page implements renderable, templatable {
         $matrix = hub_matrix::for_report($this->report);
         $total = $matrix->worker_count();
         $columns = $this->columns(hub_matrix::columns(hub_filter::from_values(['templateid' => $templateid], $this->context)));
-        $userids = $matrix->workers($this->page, $this->perpage);
+        // Past the last page (a decision taken on it emptied it): the last one, as the list answers.
+        $page = min($this->page, intdiv(max(0, $total - 1), $this->perpage));
+        $userids = $matrix->workers($page, $this->perpage);
         $rows = $this->rows($userids, $matrix->cells($userids), $columns);
         $criteria = reportengine::criteria($this->report);
         return [
@@ -150,12 +152,14 @@ class hub_matrix_page implements renderable, templatable {
             'legend' => array_map(fn(int $code): array => [
                 'label' => status::effective_label($code),
                 'badgeclass' => status::effective_badge_class($code),
+                'mark' => self::mark($code),
+                'restricted' => $code === status::EFFECTIVE_RESTRICTED,
             ], status::effective_codes()),
             'columncount' => count($columns),
             'columns' => $columns,
             'rows' => $rows,
             'hasrows' => !empty($rows),
-            'pagingbar' => $output->render(new \paging_bar($total, $this->page, $this->perpage, $this->page_url())),
+            'pagingbar' => $output->render(new \paging_bar($total, $page, $this->perpage, $this->page_url())),
             'sesskey' => sesskey(),
             // The dossiers' own checks run again where they are built: this only offers the action.
             'canexport' => dossier_builder::can_export($this->context),
@@ -227,7 +231,7 @@ class hub_matrix_page implements renderable, templatable {
     }
 
     /**
-     * One cell: the effective status's colour and label, a short text, and what the drawer needs.
+     * One cell: the effective status's colour, mark and label, a short text, and what the drawer needs.
      *
      * @param \stdClass $cell A cell of hub_matrix::cells().
      * @param string $worker The worker's plain name.
@@ -245,6 +249,7 @@ class hub_matrix_page implements renderable, templatable {
             'code' => $cell->estatus,
             'statuslabel' => $label,
             'badgeclass' => status::effective_badge_class($cell->estatus),
+            'mark' => self::mark($cell->estatus),
             'text' => self::cell_text($cell->estatus, $cell->eexpiry, $today),
             'restricted' => $cell->estatus === status::EFFECTIVE_RESTRICTED,
             'celllabel' => get_string('hubmatrixcell', 'local_evidencehub', (object) [
@@ -257,7 +262,27 @@ class hub_matrix_page implements renderable, templatable {
     }
 
     /**
-     * A cell's short visible text: days left while due, days since once expired, a dash when missing.
+     * The sign that tells a status from the others without its colour, in the cells and in the legend.
+     *
+     * Text, so nothing moves when an icon font arrives. Hidden from assistive technology, which reads the label.
+     *
+     * @param int $code The effective status.
+     * @return string '' for a restricted pair, which the template draws with core's lock.
+     */
+    public static function mark(int $code): string {
+        return match ($code) {
+            status::EFFECTIVE_RESTRICTED => '',
+            status::EFFECTIVE_MISSING => get_string('hubmatrixmissing', 'local_evidencehub'),
+            status::STATUS_UNVERIFIED => '?',
+            status::STATUS_VALID => '✓',
+            status::STATUS_DUE => '!',
+            status::STATUS_CRITICAL => '!!',
+            status::STATUS_EXPIRED => '×',
+        };
+    }
+
+    /**
+     * A cell's short visible text beside its mark: days left while due, days since once expired.
      *
      * A restricted pair shows no number: the base set reads its expiry as 0
      * ({@see \local_evidencehub\local\hub_query::base_sql()}), and a pair valid with no end has no day either.
@@ -270,7 +295,6 @@ class hub_matrix_page implements renderable, templatable {
     public static function cell_text(int $code, int $expiry, int $today): string {
         $day = hub_query::expiry_day($expiry);
         return match (true) {
-            $code === status::EFFECTIVE_MISSING => get_string('hubmatrixmissing', 'local_evidencehub'),
             $day === null => '',
             $code === status::STATUS_DUE, $code === status::STATUS_CRITICAL
                 => get_string('hubmatrixdaysleft', 'local_evidencehub', meta::days_between($today, $day)),

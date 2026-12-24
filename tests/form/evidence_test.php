@@ -50,6 +50,9 @@ final class evidence_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        // PostgreSQL runs each test inside a transaction, which would swallow a rollback and holds back the observers
+        // that recompute until it ends.
+        $this->preventResetByRollback();
         set_config('enabled', 1, 'core_competency');
         $this->worker = $this->user_with();
     }
@@ -183,8 +186,6 @@ final class evidence_test extends \advanced_testcase {
      */
     public function test_a_refused_details_save_rolls_the_core_row_back(): void {
         global $DB;
-        // On PostgreSQL the test itself runs inside a transaction, which would swallow the rollback.
-        $this->preventResetByRollback();
         $this->setUser($this->worker);
         $form = $this->submitted($this->submission((int) $this->worker->id));
         $this->assertTrue($form->is_validated());
@@ -475,5 +476,26 @@ final class evidence_test extends \advanced_testcase {
         $this->setUser($this->user_with(['moodle/competency:userevidenceview']));
         $this->expectException(\required_capability_exception::class);
         new evidence(null, null, 'post', '', [], true, $args, true);
+    }
+
+    /**
+     * The form's save commits before its pairs are recomputed, so the status is there when the form answers.
+     *
+     * @return void
+     */
+    public function test_the_pair_is_recomputed_once_the_save_committed(): void {
+        global $DB;
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $competency = $generator->create_competency(['competencyframeworkid' => $generator->create_framework()->get('id')]);
+        $this->setAdminUser();
+        $form = $this->submitted($this->submission((int) $this->worker->id, 0, ['competencyid' => $competency->get('id')]));
+        $this->assertTrue($form->is_validated(), json_encode($this->errors($form)));
+        $status = ['userid' => $this->worker->id, 'competencyid' => $competency->get('id')];
+
+        $transaction = $DB->start_delegated_transaction();
+        $form->process_dynamic_submission();
+        $this->assertFalse($DB->record_exists('local_evidencehub_status', $status));
+        $transaction->allow_commit();
+        $this->assertTrue($DB->record_exists('local_evidencehub_status', $status));
     }
 }

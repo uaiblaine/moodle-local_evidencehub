@@ -238,6 +238,8 @@ final class evidence_page_test extends \advanced_testcase {
      * @return void
      */
     public function test_each_linked_competency_shows_its_validity(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $framework = $generator->create_framework();
         $competency = $generator->create_competency([
@@ -281,6 +283,8 @@ final class evidence_page_test extends \advanced_testcase {
      * @return void
      */
     public function test_a_restricted_deciding_evidence_restricts_every_pill(): void {
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $framework = $generator->create_framework();
         $competency = $generator->create_competency(['competencyframeworkid' => $framework->get('id')]);
@@ -404,5 +408,58 @@ final class evidence_page_test extends \advanced_testcase {
         $this->assertSame(status::label(status::STATUS_EXPIRED), $label());
         $stored = (int) $DB->get_field('local_evidencehub_status', 'status', ['userid' => $this->worker->id]);
         $this->assertSame(status::STATUS_CRITICAL, $stored, 'Viewing the page wrote the status.');
+    }
+
+    /**
+     * Each action's name says which evidence it acts on, its own text first.
+     *
+     * @return void
+     */
+    public function test_each_action_names_its_evidence(): void {
+        global $PAGE;
+        $second = $this->evidence_of((int) $this->worker->id);
+        $second->set('name', 'Fish & chips');
+        $second->update();
+        $this->setAdminUser();
+        $data = (new evidence_page((int) $this->worker->id))->export_for_template($PAGE->get_renderer('core'));
+        $html = $PAGE->get_renderer('core')->render_from_template('local_evidencehub/evidence_page', $data);
+        foreach (['edit' => 'Edit', 'complete' => 'Complete details', 'verify' => 'Verify or reject'] as $action => $text) {
+            preg_match_all('~<button[^>]*data-action="' . $action . '"[^>]*aria-label="([^"]*)"~', $html, $matches);
+            $this->assertNotEmpty($matches[1], $action);
+            $this->assertSame(substr_count($html, 'data-action="' . $action . '"'), count(array_unique($matches[1])), $action);
+            foreach ($matches[1] as $label) {
+                $this->assertStringStartsWith("$text: ", $label);
+            }
+        }
+        $this->assertStringContainsString('aria-label="Complete details: Fish &amp; chips"', $html);
+        $this->assertStringContainsString('aria-label="Link competencies: Fish &amp; chips"', $html);
+    }
+
+    /**
+     * Revoking a dossier asks first, naming it: core's confirmation, which prints the question as HTML, so a name with
+     * markup in it is escaped for that sink and again for the attribute.
+     *
+     * @return void
+     */
+    public function test_revoking_asks_first(): void {
+        global $PAGE;
+        $this->setAdminUser();
+        $template = $this->getDataGenerator()->get_plugin_generator('core_competency')
+            ->create_template(['shortname' => 'Fish & chips']);
+        $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_dossier([
+            'userid' => $this->worker->id,
+            'templateid' => $template->get('id'),
+            'createdby' => get_admin()->id,
+        ]);
+        $output = $PAGE->get_renderer('core');
+        $data = (new evidence_page((int) $this->worker->id))->export_for_template($output);
+        $html = $output->render_from_template('local_evidencehub/evidence_page', $data);
+        $this->assertMatchesRegularExpression(
+            '~<button type="submit"[^>]*data-modal="confirmation" data-modal-type="delete" '
+                . 'data-modal-content="Revoke the dossier for Fish &amp;amp; chips of ~',
+            $html
+        );
+        // Core clicks the button again after a yes: a destination would turn the POST into a GET.
+        $this->assertStringNotContainsString('data-modal-destination', $html);
     }
 }

@@ -176,6 +176,8 @@ const HubView = /* @__PURE__ */ __name((props) => {
   const widthspending = useRef(false);
   const flushref = useRef(() => void 0);
   const posttimer = useRef(null);
+  const changed = useRef(null);
+  const readAgain = useRef(() => void 0);
   const idOf = useCallback((userid, competencyid) => {
     const key = `${userid}:${competencyid}`;
     let id = ids.current.get(key);
@@ -308,6 +310,16 @@ const HubView = /* @__PURE__ */ __name((props) => {
       bandhold.current = null;
     }
   }, [bandloading, summary, banderror]);
+  useEffect(() => {
+    const button = changed.current;
+    if (rowsloading || button === null) {
+      return;
+    }
+    changed.current = null;
+    if (!button.isConnected && (document.activeElement === null || document.activeElement === document.body)) {
+      root.current?.querySelector('[data-region="local-evidencehub-rows"]')?.focus();
+    }
+  }, [rowsloading, answered]);
   useEffect(() => {
     loadRows(query.current, true);
     loadBand(query.current);
@@ -445,6 +457,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       loadBand(query.current);
     }
   }, "retry");
+  readAgain.current = retry;
   const writeFilters = /* @__PURE__ */ __name((next, write) => {
     wanted.current = next;
     setAsked(next);
@@ -519,7 +532,10 @@ const HubView = /* @__PURE__ */ __name((props) => {
   }, "onSort");
   const onInspect = /* @__PURE__ */ __name((button) => {
     const release = hold("local_evidencehub/hub:inspect");
-    inspect(button, props.contextid, props.templateid).finally(release);
+    inspect(button, props.contextid, props.templateid, () => {
+      changed.current = button;
+      readAgain.current(EVERYTHING);
+    }).finally(release);
   }, "onInspect");
   const list = useMemo(
     () => (rows?.rows ?? []).map((row) => ({ ...row, id: idOf(row.userid, row.competencyid) })),
@@ -587,7 +603,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 971,
+        lineNumber: 993,
         columnNumber: 13
       }
     ) : /* @__PURE__ */ jsxDEV(
@@ -610,7 +626,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 981,
+        lineNumber: 1003,
         columnNumber: 13
       }
     );
@@ -643,7 +659,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1011,
+        lineNumber: 1033,
         columnNumber: 13
       }
     ),
@@ -714,7 +730,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1022,
+        lineNumber: 1044,
         columnNumber: 13
       }
     ),
@@ -731,7 +747,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
         skeleton: { columns: skeleton, lead: "worker", widths, sizing: SIZING },
         dock: rows !== null && decides && chosen.length > 0 ? /* @__PURE__ */ jsxDEV(Dock, { labels, count: chosen.length, workers, posting, onExport }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-          lineNumber: 1095,
+          lineNumber: 1117,
           columnNumber: 21
         }) : null,
         onRetry: () => retry({ rows: true, facets: true, band: false }),
@@ -741,7 +757,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1085,
+        lineNumber: 1107,
         columnNumber: 13
       }
     ),
@@ -762,13 +778,13 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1102,
+        lineNumber: 1124,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-    lineNumber: 1010,
+    lineNumber: 1032,
     columnNumber: 9
   });
 }, "HubView");

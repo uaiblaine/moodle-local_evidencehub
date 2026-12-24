@@ -32,7 +32,8 @@
       cyclemonths, onexpiry, source.
     * actionurl, sesskey - Where the remove-override forms post.
     * hascompetencies - Whether the framework has any competency.
-    * competencies - id, name, idnumber, isoverride and policy of each.
+    * competencies - id, name, idnumber, isoverride and policy of each; overridelabel, editlabel and removelabel, the
+      buttons' names with the competency in them; removeconfirm, what core's confirmation asks, as HTML.
 
     Example context (json):
     {
@@ -57,6 +58,10 @@
                 "name": "Work at height",
                 "idnumber": "NR35",
                 "isoverride": true,
+                "overridelabel": "Override: Work at height",
+                "editlabel": "Edit override: Work at height",
+                "removelabel": "Remove override: Work at height",
+                "removeconfirm": "Remove the override of Work at height?",
                 "policy": {
                     "kind": "Regulatory",
                     "requireverified": "Yes",
@@ -131,17 +136,20 @@
                 <td>
                     <div class="d-flex flex-wrap">
                     {{#isoverride}}
-                        <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="policy" data-competencyid="{{id}}">{{#str}} actioneditoverride, local_evidencehub {{/str}}</button>
+                        <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="policy" data-competencyid="{{id}}" aria-label="{{editlabel}}">{{#str}} actioneditoverride, local_evidencehub {{/str}}</button>
                         <form method="post" action="{{actionurl}}" class="mb-1">
                             <input type="hidden" name="frameworkid" value="{{frameworkid}}">
                             <input type="hidden" name="competencyid" value="{{id}}">
                             <input type="hidden" name="action" value="removeoverride">
                             <input type="hidden" name="sesskey" value="{{sesskey}}">
-                            <button type="submit" class="btn btn-link btn-sm">{{#str}} actionremoveoverride, local_evidencehub {{/str}}</button>
+                            <button type="submit" aria-label="{{removelabel}}"
+                                data-modal="confirmation" data-modal-type="delete" data-modal-content="{{removeconfirm}}"
+                                class="btn btn-link btn-sm" data-modal-title-str='["actionremoveoverride", "local_evidencehub"]'
+                                data-modal-yes-button-str='["actionremoveoverride", "local_evidencehub"]'>{{#str}} actionremoveoverride, local_evidencehub {{/str}}</button>
                         </form>
                     {{/isoverride}}
                     {{^isoverride}}
-                        <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="policy" data-competencyid="{{id}}">{{#str}} actionoverride, local_evidencehub {{/str}}</button>
+                        <button type="button" class="btn btn-secondary btn-sm me-2 mb-1" data-action="policy" data-competencyid="{{id}}" aria-label="{{overridelabel}}">{{#str}} actionoverride, local_evidencehub {{/str}}</button>
                     {{/isoverride}}
                     </div>
                 </td>

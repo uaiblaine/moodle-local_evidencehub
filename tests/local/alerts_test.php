@@ -615,4 +615,25 @@ final class alerts_test extends \advanced_testcase {
         $this->assertCount(1, $sent);
         $this->assertStringContainsString('Confined spaces', $sent[0]->fullmessage);
     }
+
+    /**
+     * An evidence that needs its verifiers while the request about it runs is asked about again; while the request
+     * waits, once is enough.
+     *
+     * @return void
+     */
+    public function test_a_running_request_does_not_stand_for_a_later_one(): void {
+        global $DB;
+        $queued = fn(): int => count(\core\task\manager::get_adhoc_tasks(send_verification_request::class));
+        alerts::request_verification(7);
+        alerts::request_verification(7);
+        $this->assertSame(1, $queued());
+        $DB->set_field('task_adhoc', 'timestarted', time(), ['classname' => '\\' . send_verification_request::class]);
+        alerts::request_verification(7);
+        $this->assertSame(2, $queued());
+        // One that gave up stands for none either.
+        $DB->set_field('task_adhoc', 'attemptsavailable', 0, ['classname' => '\\' . send_verification_request::class]);
+        alerts::request_verification(7);
+        $this->assertSame(3, $queued());
+    }
 }

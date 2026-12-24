@@ -79,13 +79,22 @@
     color: var(--local-evidencehub-muted);
 }
 
+/* The colour with the mark the cells carry: neither alone would do for every reader. */
 .local-evidencehub-hub .local-evidencehub-swatch {
-    display: inline-block;
-    width: 0.875rem;
-    height: 0.875rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
     margin-inline-end: 0.375rem;
     border-radius: 0.1875rem;
+    font-size: 0.75rem;
+    font-weight: 600;
     vertical-align: middle;
+}
+
+.local-evidencehub-hub .local-evidencehub-swatch .icon {
+    margin: 0;
 }
 
 /* The table scrolls inside its wrapper; the page never does. */
@@ -142,6 +151,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 0.25rem;
     width: 100%;
     height: 2.25rem;
     padding: 0;
@@ -1581,9 +1591,10 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     font-weight: 700;
 }
 
-.local-evidencehub-rview .local-evidencehub-rview-pager button[disabled] {
+.local-evidencehub-rview .local-evidencehub-rview-pager button[aria-disabled="true"] {
     background: transparent;
     color: var(--local-evidencehub-ink-faint);
+    cursor: default;
 }
 
 .local-evidencehub-rview .local-evidencehub-rview-pager-gap {

@@ -1,2 +1,1 @@
-s/        alerts::request_verification\(\(int\) \$meta->id\);
-        status_repository::recompute_for_userevidence\(\$userevidenceid\);/        status_repository::recompute_for_userevidence(\$userevidenceid);/;
+s/(\(int\) \$event->userid\)\) \{\n            return;\n        \}\n        if \()\(int\) \$meta->verifystatus === meta::VERIFY_PENDING(\) \{\n            alerts::request_verification)/$1false$2/;

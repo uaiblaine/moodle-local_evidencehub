@@ -529,7 +529,7 @@ final class reportengine_test extends core_reportbuilder_testcase {
 
     /**
      * A facet is counted without its own value, under the others; an option no row would list is left out unless
-     * chosen; and a read without facets counts nothing.
+     * chosen; and a read without facets counts nothing and offers the chosen one alone, for its chip.
      *
      * @return void
      */
@@ -550,8 +550,7 @@ final class reportengine_test extends core_reportbuilder_testcase {
         $answer = $this->rows(['facets' => false]);
         $this->assertFalse($answer['counted']);
         $status = array_column($answer['filters'], null, 'name')['validity:status'];
-        $this->assertCount(count(status::effective_codes()), $status['options']);
-        $this->assertSame([-1], array_values(array_unique(array_column($status['options'], 'count'))));
+        $this->assertSame([(string) status::STATUS_VALID => -1], array_column($status['options'], 'count', 'value'));
         $this->assertTrue($status['applied']);
         $this->assertSame((string) status::STATUS_VALID, json_decode($status['values'], true)['validity:status_value']);
     }
@@ -1189,6 +1188,8 @@ final class reportengine_test extends core_reportbuilder_testcase {
      */
     public function test_a_change_of_the_deciding_type_changes_the_cached_summary(): void {
         global $DB;
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $diploma = (string) $DB->get_field('local_evidencehub_type', 'id', ['shortname' => 'diploma']);
         $certificate = (int) $DB->get_field('local_evidencehub_type', 'id', ['shortname' => 'nrcertificate']);
         $this->store($this->choose('evidence_details:type', $diploma));

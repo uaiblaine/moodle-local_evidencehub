@@ -20,12 +20,17 @@ const Pager = /* @__PURE__ */ __name(({ labels, page, perpage, perpages, total, 
   const current = page + 1;
   const from = total > 0 ? page * perpage + 1 : 0;
   const to = total > 0 ? from + shown - 1 : 0;
+  const step = /* @__PURE__ */ __name((label, off, to2) => /* @__PURE__ */ jsxDEV("button", { type: "button", "aria-disabled": off || void 0, onClick: off ? void 0 : () => onPage(to2), children: label }, void 0, false, {
+    fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
+    lineNumber: 76,
+    columnNumber: 9
+  }), "step");
   let list = [];
   if (narrow) {
     list = [
       /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-pager-gap", children: fillObject(labels.pageof, { page: num(current), pages: num(pages) }) }, "of", false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-        lineNumber: 69,
+        lineNumber: 82,
         columnNumber: 13
       })
     ];
@@ -35,7 +40,7 @@ const Pager = /* @__PURE__ */ __name(({ labels, page, perpage, perpages, total, 
       if (index > 0 && n - shownpages[index - 1] > 1) {
         list.push(/* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-pager-gap", "aria-hidden": "true", children: "\u2026" }, `gap${n}`, false, {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-          lineNumber: 77,
+          lineNumber: 90,
           columnNumber: 27
         }));
       }
@@ -52,7 +57,7 @@ const Pager = /* @__PURE__ */ __name(({ labels, page, perpage, perpages, total, 
           false,
           {
             fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-            lineNumber: 80,
+            lineNumber: 93,
             columnNumber: 17
           }
         )
@@ -62,30 +67,22 @@ const Pager = /* @__PURE__ */ __name(({ labels, page, perpage, perpages, total, 
   return /* @__PURE__ */ jsxDEV("div", { className: "local-evidencehub-rview-foot", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-num", "data-region": "local-evidencehub-range", children: fillObject(labels.range, { from: num(from), to: num(to), total: num(total) }) }, void 0, false, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-      lineNumber: 94,
+      lineNumber: 107,
       columnNumber: 13
     }),
     pages > 1 ? /* @__PURE__ */ jsxDEV("nav", { className: "local-evidencehub-rview-pager", "aria-label": labels.pages, children: [
-      /* @__PURE__ */ jsxDEV("button", { type: "button", disabled: current === 1, onClick: () => onPage(page - 1), children: labels.previous }, void 0, false, {
-        fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-        lineNumber: 99,
-        columnNumber: 21
-      }),
+      step(labels.previous, current === 1, page - 1),
       list,
-      /* @__PURE__ */ jsxDEV("button", { type: "button", disabled: current === pages, onClick: () => onPage(page + 1), children: labels.next }, void 0, false, {
-        fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-        lineNumber: 101,
-        columnNumber: 21
-      })
+      step(labels.next, current === pages, page + 1)
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-      lineNumber: 98,
+      lineNumber: 111,
       columnNumber: 17
     }) : null,
     /* @__PURE__ */ jsxDEV("span", { className: "local-evidencehub-rview-perpage", children: [
       /* @__PURE__ */ jsxDEV("label", { htmlFor: id, children: labels.perpage }, void 0, false, {
         fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-        lineNumber: 105,
+        lineNumber: 118,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -97,7 +94,7 @@ const Pager = /* @__PURE__ */ __name(({ labels, page, perpage, perpages, total, 
           onChange: (event) => onPerpage(Number(event.target.value)),
           children: perpages.map((n) => /* @__PURE__ */ jsxDEV("option", { value: n, children: num(n) }, n, false, {
             fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-            lineNumber: 112,
+            lineNumber: 125,
             columnNumber: 42
           }))
         },
@@ -105,18 +102,18 @@ const Pager = /* @__PURE__ */ __name(({ labels, page, perpage, perpages, total, 
         false,
         {
           fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-          lineNumber: 106,
+          lineNumber: 119,
           columnNumber: 17
         }
       )
     ] }, void 0, true, {
       fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-      lineNumber: 104,
+      lineNumber: 117,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/datareport/Pager.tsx",
-    lineNumber: 93,
+    lineNumber: 106,
     columnNumber: 9
   });
 }, "Pager");

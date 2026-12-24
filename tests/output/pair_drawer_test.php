@@ -726,4 +726,41 @@ final class pair_drawer_test extends \advanced_testcase {
         $this->mock_clock_with_frozen((new \DateTimeImmutable('2026-06-16', new \DateTimeZone('UTC')))->getTimestamp());
         $this->assertSame(status::STATUS_EXPIRED, $this->export()['status']['code']);
     }
+
+    /**
+     * Each action's name says which evidence it acts on, its own text first.
+     *
+     * @return void
+     */
+    public function test_each_action_names_its_evidence(): void {
+        $this->linked([], 'Fish & chips');
+        $this->linked([], 'Recycling 2025');
+        $this->recompute();
+        $this->setAdminUser();
+        $html = $this->render($this->export());
+        foreach (['verify' => 'Verify or reject', 'edit' => 'Edit details'] as $action => $text) {
+            preg_match_all('~<button[^>]*data-action="' . $action . '"[^>]*aria-label="([^"]*)"~', $html, $matches);
+            $this->assertEqualsCanonicalizing(["$text: Fish &amp; chips", "$text: Recycling 2025"], $matches[1]);
+        }
+    }
+
+    /**
+     * The trail is read by its owner, whose index keeps the read off a scan of the whole table.
+     *
+     * @return void
+     */
+    public function test_the_trail_is_read_by_its_owner(): void {
+        global $DB;
+        $evidence = $this->linked([], 'Recycling 2025');
+        $this->recompute();
+        $row = ['metaid' => $evidence->metaid, 'userevidenceid' => $evidence->userevidenceid, 'userid' => $this->worker->id,
+            'action' => 'created', 'timecreated' => time()];
+        $DB->insert_record('local_evidencehub_audit', (object) ($row + ['relateduserid' => $this->worker->id]));
+        // No writer makes this row: it shows which column the read is narrowed by.
+        $DB->insert_record('local_evidencehub_audit', (object) ($row + ['relateduserid' => 0]));
+        $this->setAdminUser();
+        $this->assertCount(1, $this->export()['audit']);
+        $indexed = array_map(fn(array $index): string => $index['columns'][0], $DB->get_indexes('local_evidencehub_audit'));
+        $this->assertContains('relateduserid', $indexed);
+    }
 }

@@ -179,7 +179,7 @@ linked to the competency in tool_lp and from the competency's validity policy, a
 Dates are calendar days in the site's timezone; the expiry day itself is still valid. Among several
 covering evidence the one with the latest last valid day decides. The status is recomputed when an
 evidence is linked or unlinked, its details change, it is verified or rejected, or the competency is
-rated; the evidence page shows it next to each linked competency.
+rated, once that change is committed; the evidence page shows it next to each linked competency.
 
 **Validity policies** (Site administration > Competencies > Validity policies,
 `/local/evidencehub/policies.php`) are set per competency framework, and a competency can override
@@ -200,7 +200,8 @@ frameworks of their categories. Without a policy, a competency is technical with
   and the *review* choice also asks core competencies for a review. The plugin never changes a
   rating or a proficiency.
 
-A policy change recomputes its framework's or competency's pairs in an ad hoc task.
+A competency's new override starts from its framework's policy. "Remove override" asks for confirmation, then the
+framework's policy applies again. A policy change recomputes its framework's or competency's pairs in an ad hoc task.
 
 Core loads the plugin's admin entries only for users who can see the site administration, so a
 category manager never sees the "Validity policies" entry: they open
@@ -276,8 +277,9 @@ headed by the competency's short name and the kind of its validity policy (REG r
 technical, BEH behavioural). Its rows are the workers of the list's rows under the viewer's stored
 filters, the scope and the accounts choice, and each row shows every competency of the template. The
 matrix has no filter of its own: a line above it says which criteria are in force, with a link back
-to the list to change them. A legend above the table names each status's colour. A cell is the
-pair's status as a coloured square, with the days left while it is due, the days since it expired, a
+to the list to change them. A legend above the table names each status's colour and sign. A cell is the
+pair's status as a coloured square with its sign, so no status is told by colour alone: ✓ compliant, ! due soon and
+!! due, critical (with the days left), × expired (with the days since), ? awaiting verification, a
 dash when no evidence exists and a lock when it is restricted (no number then); each cell opens the
 pair's inspection drawer. The rows sort most urgent first (the earliest last valid day among the
 worker's pairs not compliant, missing and restricted pairs first), then by name, 30, 50 or 100
@@ -307,7 +309,8 @@ worker's evidence), "Open in learning plan" (the worker's plan from the hub's te
 template requires the competency and the viewer may read the plan), and
 **Register recycling**: a new evidence for the same competency, with the type and issuer of the
 latest one copied, which on save is linked to the competency through core and recomputes the
-pair. Earlier evidence is never rewritten: a recycling adds a record to the timeline.
+pair. Earlier evidence is never rewritten: a recycling adds a record to the timeline. A saved form closes the drawer and
+the list is read again where the viewer is, with its scope, search, sort, page and selection; the matrix reloads its page.
 
 **Readiness dossiers.** A holder of `local/evidencehub:exportdossier` and `local/evidencehub:view` in
 the hub's context gets a checkbox on each row of the list and on its heading. While rows are ticked, a
@@ -384,8 +387,8 @@ decided by sensitive evidence reads "Restricted", and a suspended or deleted wor
 
 **Shared dossiers.** The worker's evidence page lists every dossier issued about them: when, by whom, for
 which template, and whether it was revoked. The dossier's creator, or a holder of
-`local/evidencehub:exportdossier` in the system context, can revoke it there; its verification page then
-says so, and shows nothing else.
+`local/evidencehub:exportdossier` in the system context, can revoke it there, after a confirmation, since
+it cannot be undone; its verification page then says so, and shows nothing else.
 
 **Custom reports.** The report builder datasource "Competency validity" (one row per stored status,
 with the deciding evidence, the worker and the competency) is offered to holders of
@@ -417,10 +420,11 @@ already flagged sensitive.
   the evidence page, the drawer and the pills work a due pair out again when they read it.
 - *Reconcile validity statuses* (`\local_evidencehub\task\reconcile_validity`, weekly on Sunday
   night): recomputes every pair that has a linked evidence, a status or a proficient rating that
-  counts, healing whatever a missed event left behind.
+  counts, healing whatever a missed event left behind. It reads 100 workers at a time and keeps the last one done, so a
+  run that is killed is resumed there by the next.
 - *Recompute validity after a policy change* (`\local_evidencehub\task\recompute_scope`, ad hoc).
 - *Prepare readiness dossiers* (`\local_evidencehub\task\build_dossier_export`, ad hoc, run as the
-  requester).
+  requester). When its process is killed, the next run marks the export failed and tells the requester, who can ask again.
 - *Delete expired dossier exports* (`\local_evidencehub\task\cleanup_dossier_exports`, daily): deletes
   the prepared ZIPs past their retention, and expires exports left queued, running or failed for longer
   than that; the dossier records stay.
@@ -453,8 +457,9 @@ unconfirmed user:
   through roles assigned in a worker's user context. Per worker with something to report, the pairs
   that are not compliant (due, critical, expired, awaiting verification, missing, or restricted) with
   their status and expiry as the mentor may see them on the hub, and the count of compliant pairs, for
-  the plan templates the mentor may read (`moodle/competency:templateview`). A mentor with nothing to
-  report gets no message.
+  the plan templates the mentor may read (`moodle/competency:templateview`). At most 50 workers, those with
+  the most urgent pairs in the hub's order, and 20 pairs of each are listed, with how many more there are. A
+  mentor with nothing to report gets no message.
 
 Only roles assigned in the worker's user context count, the way `tool_cohortroles` assigns a mentor
 over a cohort's members: a role in the system or a category would alert every manager about every
@@ -529,7 +534,8 @@ The notification "Readiness dossiers prepared in the background" (`messageprovid
 configured under Site administration > General > Messaging > Notification settings.
 
 The weekly digest keeps its round and the last mentor handled in two plugin config values,
-`local_evidencehub/digestround` and `local_evidencehub/digestafter`, written by the task (no setting).
+`local_evidencehub/digestround` and `local_evidencehub/digestafter`, written by the task (no setting). The weekly
+reconcile keeps the last worker of an unfinished run in `local_evidencehub/reconcileafter`.
 
 
 Capabilities

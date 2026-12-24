@@ -40,10 +40,10 @@
     * actionurl, sesskey - where the selection of workers posts.
     * canexport - Whether the viewer may export dossiers here: the "Export dossiers" button.
     * total - The worker count, as text.
-    * legend - label, badgeclass of each effective status.
+    * legend - label, badgeclass, mark and restricted (drawn as a lock, without a mark) of each effective status.
     * columncount, columns - id, name, kind (the policy's tag), kindlabel of each competency.
     * hasrows, rows - userid, workername, workerurl, selectlabel, identity (value), and cells: empty, or
-      userid, competencyid, code, statuslabel, badgeclass, text, restricted, celllabel, drawertitle.
+      userid, competencyid, code, statuslabel, badgeclass, mark, text, restricted, celllabel, drawertitle.
     * pagingbar - The pager, rendered by core.
 
     Example context (json):
@@ -63,8 +63,9 @@
         "canexport": true,
         "total": "2 workers",
         "legend": [
-            {"label": "Compliant", "badgeclass": "bg-success text-white"},
-            {"label": "Expired", "badgeclass": "bg-dark text-white"}
+            {"label": "Compliant", "badgeclass": "bg-success text-white", "mark": "✓", "restricted": false},
+            {"label": "Expired", "badgeclass": "bg-dark text-white", "mark": "×", "restricted": false},
+            {"label": "Restricted", "badgeclass": "bg-secondary text-dark", "mark": "", "restricted": true}
         ],
         "columncount": 2,
         "columns": [
@@ -77,10 +78,10 @@
              "selectlabel": "Select Ana Souza", "identity": [{"value": "ana@example.com"}],
              "cells": [
                 {"empty": false, "userid": 12, "competencyid": 7, "code": 5, "statuslabel": "Expired",
-                 "badgeclass": "bg-dark text-white", "text": "−12 d", "restricted": false,
+                 "badgeclass": "bg-dark text-white", "mark": "×", "text": "−12 d", "restricted": false,
                  "celllabel": "Ana Souza: Work at height, Expired", "drawertitle": "Ana Souza: Work at height"},
                 {"empty": false, "userid": 12, "competencyid": 8, "code": -1, "statuslabel": "Restricted",
-                 "badgeclass": "bg-secondary text-dark", "text": "", "restricted": true,
+                 "badgeclass": "bg-secondary text-dark", "mark": "", "text": "", "restricted": true,
                  "celllabel": "Ana Souza: Fire fighting, Restricted", "drawertitle": "Ana Souza: Fire fighting"}
              ]}
         ],
@@ -103,7 +104,7 @@
         <div class="local-evidencehub-legend d-flex flex-wrap align-items-center gap-3 mb-2" role="group"
             aria-label="{{#str}} hubmatrixlegend, local_evidencehub {{/str}}">
             {{#legend}}
-            <span class="local-evidencehub-legend-item"><span class="local-evidencehub-swatch {{badgeclass}}"></span>{{label}}</span>
+            <span class="local-evidencehub-legend-item"><span class="local-evidencehub-swatch {{badgeclass}}" aria-hidden="true">{{mark}}{{#restricted}}{{#pix}} t/locked, core {{/pix}}{{/restricted}}</span>{{label}}</span>
             {{/legend}}
             <span class="local-evidencehub-legend-kinds">{{#str}} hubmatrixkinds, local_evidencehub {{/str}}</span>
         </div>
@@ -155,6 +156,7 @@
                                     aria-label="{{celllabel}}">
                                     <span class="visually-hidden">{{statuslabel}}</span>
                                     {{#restricted}}{{#pix}} t/locked, core {{/pix}}{{/restricted}}
+                                    {{#mark}}<span class="local-evidencehub-mark" aria-hidden="true">{{mark}}</span>{{/mark}}
                                     {{text}}
                                 </button>
                                 {{/empty}}

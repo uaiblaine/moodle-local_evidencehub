@@ -613,7 +613,7 @@ final class reportengine {
             $chosen = (string) ($values[$identifier . '_value'] ?? '');
             $criteria[] = [
                 'title' => html_entity_decode((string) $filter->get_header(), ENT_QUOTES | ENT_HTML401, 'UTF-8'),
-                'value' => $offered[$chosen] ?? '',
+                'value' => isset($offered[$chosen]) ? self::plain_label($offered[$chosen]) : '',
             ];
         }
         return $criteria;
@@ -722,7 +722,9 @@ final class reportengine {
      *
      * Built from the report's own active filters, so a panel cannot offer a filter the report would not apply.
      * Option labels come back plain: the report's own options are the escaped spelling its form wants. With the
-     * counts, an option no row would list is left out unless it is the one chosen.
+     * counts, an option no row would list is left out unless it is the one chosen; without them only the one chosen
+     * comes back, for its chip: a client keeps the options it was last given with their counts, and a site may have
+     * thousands of cohorts.
      *
      * @param headless_table $table The rows' table, its scope and search appended.
      * @param array|null $counts The facets' counts ({@see self::facet_counts()}), null when not counted.
@@ -750,10 +752,10 @@ final class reportengine {
             $options = [];
             foreach ($offered as $value => $label) {
                 $count = $facetcounts === null ? -1 : (int) ($facetcounts[(string) $value] ?? 0);
-                if ($count === 0 && (string) $value !== $chosen) {
+                if (($counts === null || $count === 0) && (string) $value !== $chosen) {
                     continue;
                 }
-                $options[] = ['value' => (string) $value, 'label' => $label, 'count' => $count];
+                $options[] = ['value' => (string) $value, 'label' => self::plain_label($label), 'count' => $count];
             }
             $filters[] = [
                 'name' => $identifier,
@@ -769,22 +771,29 @@ final class reportengine {
     }
 
     /**
-     * A filter's options in the plain spelling, by value.
+     * A filter's options as the report holds them, by value.
      *
      * @param filter $filter The filter.
-     * @return array Value (string) => plain label; empty for a filter without options.
+     * @return array Value (string) => label, for {@see self::plain_label()}; empty for a filter without options.
      */
     private static function offered(filter $filter): array {
-        $offered = [];
-        if (is_array($filter->get_options())) {
-            foreach ($filter->get_options() as $value => $label) {
-                // With formatstringstriptags off an escaped label still holds the name's tags.
-                $offered[(string) $value] = self::strips_tags()
-                    ? html_entity_decode((string) $label, ENT_QUOTES | ENT_HTML401, 'UTF-8')
-                    : plaintext::from_formatted((string) $label);
-            }
-        }
-        return $offered;
+        $options = $filter->get_options();
+        return is_array($options) ? $options : [];
+    }
+
+    /**
+     * An option's label in the plain spelling.
+     *
+     * Asked for a label that is sent alone: a cohort's is formatted as it is read ({@see formatted_name}).
+     *
+     * @param string|\Stringable $label The label, the escaped spelling a form wants.
+     * @return string
+     */
+    private static function plain_label(string|\Stringable $label): string {
+        // With formatstringstriptags off an escaped label still holds the name's tags.
+        return self::strips_tags()
+            ? html_entity_decode((string) $label, ENT_QUOTES | ENT_HTML401, 'UTF-8')
+            : plaintext::from_formatted((string) $label);
     }
 
     /**

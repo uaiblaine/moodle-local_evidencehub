@@ -148,6 +148,8 @@ final class string_helper_sinks_test extends \advanced_testcase {
      */
     public function test_the_validity_sentence_of_a_competency(): void {
         global $OUTPUT, $PAGE;
+        // External observers recompute the pair: PostgreSQL holds them back while the test's transaction is open.
+        $this->preventResetByRollback();
         $worker = $this->user_with();
         $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
         $framework = $generator->create_framework();

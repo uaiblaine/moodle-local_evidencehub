@@ -126,6 +126,7 @@ classes/local/    status, meta, audit, export: stored constants and their labels
                   dossier_builder (prepare as the requester, build into any archive_writer),
                   dossier_plan (value object), dossier_pdf (TCPDF page; barcode() is the test seam),
                   dossier_export (selection, thresholds, queue/stream, store, notify, servable_file, cleanup)
+                  task_queue (once(): one ad hoc task while an equal one waits), formatted_name (a name formatted when read)
                   alerts (immediate alerts, user-context holders, recipient's language), digest (mentors, their
                   workers, the report over base_sql with the mentor's scope)
 classes/reportbuilder/ local/systemreports: hub_pairs (the list), headless_table (the two-statement read);
@@ -203,7 +204,8 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
 - **The matrix reads the list's criteria from the report** (`reportengine::workers_sql()`: stored filters, scope,
   suspended choice) and every cell from `hub_query::base_sql()`, so a worker kept by one pair shows them all (notes).
 - **The matrix renders without layout shift**: server-rendered cells, a fixed table layout, text or pix icons
-  only; `tests/behat/matrix.feature` measures it (notes).
+  only; `tests/behat/matrix.feature` measures it (notes). A status has its own sign there (`hub_matrix_page::mark()`),
+  never a colour alone.
 - **The report's cached figures never rest on a TTL**: generations retire them (`hubgeneration`,
   `reportgeneration`), replaced by the status, plan, cohort, user and details events (the definition's one-day
   TTL only bounds dead keys); core fires no event for a template's competencies, so the key reads
@@ -233,14 +235,17 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
 - **A status change and its core log entry commit together**; `validity_status_changed` fires after the commit,
   because internal observers run at once even inside a transaction; a pair whose user lock times out is queued
   (`recompute_or_queue()`) (notes).
+- **An observer that recomputes is external** (`internal => false`), so its lock covers its commit; one that takes a
+  decision back is internal, with a higher `priority`. Queue an ad hoc task through `task_queue::once()`, never with
+  core's `checkforexisting`, which a running task satisfies (notes).
 - **The pill of a competency follows its deciding evidence**: a sensitive deciding evidence shows
   "Restricted" on every linked item to a viewer without `viewsensitive`.
 - **Alerts go to roles assigned in the worker's user context only** (`alerts::grants_sql()`): a system or category
   holder would be alerted about every worker; validity alerts are an external observer (notes).
 - **Messages are composed in the recipient's language** (`alerts::in_language()`); a test fakes the
   pt_br pack with a `langconfig.php` in `$CFG->dataroot/lang/pt_br`.
-- **PHPUnit on PostgreSQL wraps each test in a transaction**, so the external observer never runs there
-  (`preventResetByRollback()`); on MariaDB it does, so message tests redirect them (notes).
+- **PHPUnit on PostgreSQL wraps each test in a transaction**, so external observers, every recomputation included, never
+  run there without `preventResetByRollback()`; on MariaDB they do, so message tests redirect them (notes).
 - **Every readiness verdict follows the `readinessbasis` setting** (`dossier_config::readiness_basis()`): the PDF,
   the public page and the web service; every worker refusal of the service is one error (notes).
 - **Templates print plain spellings**: `format_string(..., ['escape' => false])` into double stashes.

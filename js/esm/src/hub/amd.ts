@@ -29,9 +29,12 @@
 
 import {requireAsync} from '@moodle/lms/core/amd';
 
-/** Local_evidencehub/drawer: opens one pair's drawer; the button takes the focus back when it closes. */
+/**
+ * Local_evidencehub/drawer: opens one pair's drawer; the button takes the focus back when it closes. A saved form closes
+ * it and calls onSaved; without one it reloads the page.
+ */
 export type DrawerModule = {
-    open: (button: HTMLElement, contextid: number, templateid: number) => Promise<unknown>,
+    open: (button: HTMLElement, contextid: number, templateid: number, onSaved: () => void) => Promise<unknown>,
 };
 
 /** The part of core/notification the view uses. */
@@ -68,12 +71,14 @@ export const load = async<K extends keyof Modules>(name: K): Promise<Modules[K]>
  * @param {HTMLElement} button The row's Inspect button.
  * @param {number} contextid The hub context.
  * @param {number} templateid The template.
+ * @param {Function} onSaved Called after a form saved in the drawer: the pair, and what counts it, changed.
  * @returns {Promise} Resolves once the drawer opened, or the failure was reported.
  */
-export const inspect = async(button: HTMLElement, contextid: number, templateid: number): Promise<void> => {
+export const inspect = async(button: HTMLElement, contextid: number, templateid: number,
+        onSaved: () => void): Promise<void> => {
     try {
         const drawer = await load('local_evidencehub/drawer');
-        await drawer.open(button, contextid, templateid);
+        await drawer.open(button, contextid, templateid, onSaved);
     } catch (error) {
         try {
             const notification = await load('core/notification');

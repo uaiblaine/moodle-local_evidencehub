@@ -298,9 +298,12 @@ class pair_drawer implements renderable, templatable {
         // The issue day of the next newer item, when the viewer may read it.
         $newerissue = null;
         foreach ($records as $record) {
+            $name = plaintext::format($record->name, $usercontext);
             $item = [
                 'userevidenceid' => (int) $record->id,
-                'name' => plaintext::format($record->name, $usercontext),
+                'name' => $name,
+                'decidelabel' => action_label::of(get_string('actionverify', 'local_evidencehub'), $name),
+                'editlabel' => action_label::of(get_string('actioneditdetails', 'local_evidencehub'), $name),
                 'viewurl' => (new \moodle_url('/admin/tool/lp/user_evidence.php', ['id' => $record->id]))->out(false),
                 'metaid' => null,
                 'hasdetails' => $record->metaid !== null,
@@ -577,8 +580,9 @@ class pair_drawer implements renderable, templatable {
         [$insql, $params] = $DB->get_in_or_equal(array_keys($byevidence), SQL_PARAMS_NAMED, 'draweraudit');
         $records = $DB->get_records_select(
             'local_evidencehub_audit',
-            "userevidenceid $insql",
-            $params,
+            // Every row carries the evidence's owner, whose index keeps this off a scan of the whole trail.
+            "relateduserid = :draweraudituser AND userevidenceid $insql",
+            $params + ['draweraudituser' => $this->userid],
             'timecreated DESC, id DESC'
         );
         $actorids = array_unique(array_map(fn(\stdClass $record): int => (int) $record->userid, $records));

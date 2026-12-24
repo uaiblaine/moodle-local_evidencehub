@@ -34,8 +34,11 @@ final class status_repository {
     /** @var string The table of the materialised statuses. */
     public const string TABLE = 'local_evidencehub_status';
 
-    /** @var int How many pairs one query of a scope reads before they are recomputed. */
+    /** @var int How many due rows one query reads before they are recomputed. */
     public const int CHUNK = 500;
+
+    /** @var int How many workers of a scope one step reads the pairs of before they are recomputed. */
+    public const int WORKERS = 100;
 
     /** @var int Seconds a recomputation waits for another one of the same user. */
     private const int LOCK_TIMEOUT = 5;
@@ -86,7 +89,8 @@ final class status_repository {
     /**
      * Recompute one pair now, or, when another recomputation of the user holds the lock, queue it.
      *
-     * For observers: the event that asked for it must not lose the recomputation to a busy lock.
+     * For observers, which run once their event's transaction committed (db/events.php): the lock then covers the
+     * recomputation's own commit. The event that asked for it must not lose the recomputation to a busy lock.
      * Any other failure is thrown, for the caller (core's event manager) to handle.
      *
      * @param int $userid The worker.
@@ -102,7 +106,7 @@ final class status_repository {
             }
             $task = new recompute_scope();
             $task->set_custom_data(['userid' => $userid, 'competencyid' => $competencyid]);
-            \core\task\manager::queue_adhoc_task($task, true);
+            task_queue::once($task);
         }
     }
 
@@ -139,7 +143,7 @@ final class status_repository {
     public static function recompute_competency(int $competencyid): void {
         $task = new recompute_scope();
         $task->set_custom_data(['competencyid' => $competencyid]);
-        \core\task\manager::queue_adhoc_task($task, true);
+        task_queue::once($task);
     }
 
     /**
@@ -151,38 +155,48 @@ final class status_repository {
     public static function recompute_framework(int $frameworkid): void {
         $task = new recompute_scope();
         $task->set_custom_data(['frameworkid' => $frameworkid]);
-        \core\task\manager::queue_adhoc_task($task, true);
+        task_queue::once($task);
     }
 
     /**
-     * Recompute every pair that may have a status, of the whole site or of a scope, in chunks.
+     * Recompute every pair that may have a status, of the whole site or of a scope, a range of workers at a time.
      *
      * A pair may have a status when an evidence is linked, when a row is stored, or when the user
-     * competency is proficient under a policy that counts ratings. The scope is read one chunk at a
-     * time, after the last pair done, so the rows the recomputation writes or removes never shift it.
+     * competency is proficient under a policy that counts ratings. The scope is read a range of workers at a
+     * time, after the last worker done, so the rows the recomputation writes or removes never shift it, and
+     * no step reads the pairs of the others again.
      *
      * @param int|null $competencyid Only this competency, or null.
      * @param int|null $frameworkid Only the competencies of this framework, or null.
+     * @param int $after Only workers with a higher id: where an interrupted run stopped.
+     * @param callable|null $done fn(int $userid): void, told the last worker done after each step.
      * @return array Counts: pairs (visited), stored (with a row afterwards), failed (any error, traced).
      */
-    public static function recompute_pairs(?int $competencyid = null, ?int $frameworkid = null): array {
+    public static function recompute_pairs(
+        ?int $competencyid = null,
+        ?int $frameworkid = null,
+        int $after = 0,
+        ?callable $done = null
+    ): array {
         global $DB;
-        [$pairsql, $params] = self::pairs_sql($competencyid, $frameworkid);
-        $sql = "SELECT p.userid, p.competencyid
-                  FROM ($pairsql) p
-                 WHERE p.userid > :afteruser OR (p.userid = :sameuser AND p.competencyid > :aftercompetency)
-              ORDER BY p.userid, p.competencyid";
         $counts = ['pairs' => 0, 'stored' => 0, 'failed' => 0];
-        $after = [0, 0];
-        do {
-            $chunk = [];
-            $page = $params + ['afteruser' => $after[0], 'sameuser' => $after[0], 'aftercompetency' => $after[1]];
-            $rs = $DB->get_recordset_sql($sql, $page, 0, self::CHUNK);
+        while (($upto = self::last_worker_of_step($competencyid, $frameworkid, $after)) !== null) {
+            [$sources, $params] = self::pair_sources($competencyid, $frameworkid, $after, $upto);
+            $selects = array_map(
+                fn(array $source): string => "SELECT {$source['user']} AS userid, {$source['competency']} AS competencyid
+                                                {$source['body']}",
+                $sources
+            );
+            $rs = $DB->get_recordset_sql(
+                'SELECT p.userid, p.competencyid FROM (' . implode(' UNION ', $selects) . ') p ORDER BY p.userid, p.competencyid',
+                $params
+            );
+            $pairs = [];
             foreach ($rs as $pair) {
-                $chunk[] = [(int) $pair->userid, (int) $pair->competencyid];
+                $pairs[] = [(int) $pair->userid, (int) $pair->competencyid];
             }
             $rs->close();
-            foreach ($chunk as [$userid, $competency]) {
+            foreach ($pairs as [$userid, $competency]) {
                 $counts['pairs']++;
                 try {
                     $counts['stored'] += (int) (self::recompute($userid, $competency) !== null);
@@ -191,10 +205,47 @@ final class status_repository {
                     $counts['failed']++;
                     self::trace_failure($userid, $competency, $e);
                 }
-                $after = [$userid, $competency];
             }
-        } while (count($chunk) === self::CHUNK);
+            $after = $upto;
+            if ($done !== null) {
+                $done($after);
+            }
+        }
         return $counts;
+    }
+
+    /**
+     * The last worker of the next step of a scope: the highest of the next WORKERS ids after one.
+     *
+     * Each source answers with its own next ids, from its index: the lowest of them all are the scope's.
+     *
+     * @param int|null $competencyid Only this competency, or null.
+     * @param int|null $frameworkid Only the competencies of this framework, or null.
+     * @param int $after The last worker done.
+     * @return int|null The worker, or null when none is left.
+     */
+    private static function last_worker_of_step(?int $competencyid, ?int $frameworkid, int $after): ?int {
+        global $DB;
+        [$sources, $params] = self::pair_sources($competencyid, $frameworkid, $after, null);
+        $next = [];
+        foreach ($sources as $source) {
+            $rs = $DB->get_recordset_sql(
+                "SELECT DISTINCT {$source['user']} AS userid {$source['body']} ORDER BY {$source['user']}",
+                $params,
+                0,
+                self::WORKERS
+            );
+            foreach ($rs as $record) {
+                $next[(int) $record->userid] = true;
+            }
+            $rs->close();
+        }
+        if (!$next) {
+            return null;
+        }
+        ksort($next);
+        $step = array_slice(array_keys($next), 0, self::WORKERS);
+        return end($step);
     }
 
     /**
@@ -283,15 +334,18 @@ final class status_repository {
     }
 
     /**
-     * The (userid, competencyid) pairs that may have a status, as a UNION of three portable queries.
+     * Where the (userid, competencyid) pairs that may have a status are read from, for a range of workers.
      *
      * @param int|null $competencyid Only this competency, or null.
      * @param int|null $frameworkid Only the competencies of this framework, or null.
-     * @return array [sql, params].
+     * @param int $after Only workers after this one.
+     * @param int|null $upto Only workers up to this one, or null.
+     * @return array [list of sources: user and competency (its columns) and body (from FROM on), params of all].
      */
-    private static function pairs_sql(?int $competencyid, ?int $frameworkid): array {
+    private static function pair_sources(?int $competencyid, ?int $frameworkid, int $after, ?int $upto): array {
         $params = ['defaultkind' => policy::KIND_TECHNICAL, 'regulatory' => policy::KIND_REGULATORY];
         $filters = [];
+        $workers = ['linked' => 'ue', 'stored' => 's', 'rated' => 'uc'];
         foreach (['linked' => 'uec', 'stored' => 's', 'rated' => 'uc'] as $name => $alias) {
             if ($competencyid !== null) {
                 $filters[$name] = " AND $alias.competencyid = :{$name}competency";
@@ -303,24 +357,39 @@ final class status_repository {
             } else {
                 $filters[$name] = '';
             }
+            $filters[$name] .= " AND {$workers[$name]}.userid > :{$name}after";
+            $params[$name . 'after'] = $after;
+            if ($upto !== null) {
+                $filters[$name] .= " AND {$workers[$name]}.userid <= :{$name}upto";
+                $params[$name . 'upto'] = $upto;
+            }
         }
-        $sql = "SELECT ue.userid, uec.competencyid
-                  FROM {competency_userevidencecomp} uec
+        $sources = [
+            [
+                'user' => 'ue.userid',
+                'competency' => 'uec.competencyid',
+                'body' => "FROM {competency_userevidencecomp} uec
                   JOIN {competency_userevidence} ue ON ue.id = uec.userevidenceid
-                 WHERE 1 = 1{$filters['linked']}
-                 UNION
-                SELECT s.userid, s.competencyid
-                  FROM {" . self::TABLE . "} s
-                 WHERE 1 = 1{$filters['stored']}
-                 UNION
-                SELECT uc.userid, uc.competencyid
-                  FROM {competency_usercomp} uc
+                 WHERE 1 = 1{$filters['linked']}",
+            ],
+            [
+                'user' => 's.userid',
+                'competency' => 's.competencyid',
+                'body' => "FROM {" . self::TABLE . "} s
+                 WHERE 1 = 1{$filters['stored']}",
+            ],
+            [
+                'user' => 'uc.userid',
+                'competency' => 'uc.competencyid',
+                'body' => "FROM {competency_usercomp} uc
                   JOIN {competency} c ON c.id = uc.competencyid
              LEFT JOIN {" . policy::TABLE . "} pc ON pc.frameworkid = c.competencyframeworkid AND pc.competencyid = c.id
              LEFT JOIN {" . policy::TABLE . "} pf ON pf.frameworkid = c.competencyframeworkid AND pf.competencyid = 0
                  WHERE uc.proficiency = 1
-                       AND COALESCE(pc.kind, pf.kind, :defaultkind) <> :regulatory{$filters['rated']}";
-        return [$sql, $params];
+                       AND COALESCE(pc.kind, pf.kind, :defaultkind) <> :regulatory{$filters['rated']}",
+            ],
+        ];
+        return [$sources, $params];
     }
 
     /**

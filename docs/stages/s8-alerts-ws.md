@@ -51,7 +51,8 @@ pairs currently not compliant (due, critical, expired, awaiting verification, mi
 the worker has an active plan from), with the competency, the effective status **for that mentor**
 (a sensitive deciding evidence reads "Restricted" unless the mentor holds `viewsensitive` in that
 worker's user context) and the expiry where shown; and the count of compliant pairs. A mentor with
-nothing to report gets no message. One message per mentor per week.
+nothing to report gets no message. One message per mentor per week. Since 2026100529 a digest lists at most 50
+workers and 20 pairs of each, the most urgent of all, and counts the rest.
 
 ## The digest task (`classes/task/send_weekly_digest.php`, scheduled weekly, Monday 07:00)
 

@@ -30,6 +30,9 @@ use core_competency\template;
  * "Restricted" to a mentor without local/evidencehub:viewsensitive over the worker, and, as on the hub, is
  * always listed, since telling a compliant restricted pair apart would reveal what the cell hides.
  *
+ * A digest is bounded: the workers with the most urgent pairs and each one's most urgent pairs, with the count of the
+ * rest. Urgency is the hub's own order, the base set's "valid until" key ({@see hub_query::base_sql()}).
+ *
  * @package    local_evidencehub
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -41,8 +44,28 @@ final class digest {
     /** @var int How many workers one statement names. */
     private const int CHUNK = 1000;
 
+    /** @var int The most workers a digest lists. */
+    public const int MAX_WORKERS = 50;
+
+    /** @var int The most pairs a digest lists of one worker. */
+    public const int MAX_PAIRS = 20;
+
     /** @var array Template id => validated filter, or null when the template is not offered; per digest. */
     private array $filters = [];
+
+    /**
+     * A digest and its bounds.
+     *
+     * @param int $maxworkers The most workers it lists.
+     * @param int $maxpairs The most pairs it lists of one worker.
+     */
+    public function __construct(
+        /** @var int The most workers it lists. */
+        private readonly int $maxworkers = self::MAX_WORKERS,
+        /** @var int The most pairs it lists of one worker. */
+        private readonly int $maxpairs = self::MAX_PAIRS,
+    ) {
+    }
 
     /**
      * The weekly round an instant belongs to: the Monday, 07:00 in the site's timezone, that opened it.
@@ -131,12 +154,82 @@ final class digest {
      * The pairs are those of the templates each worker has an active plan from and the mentor may read
      * (the hub's base set, suspended workers left out); a competency two templates share is counted once.
      *
+     * Past the bounds, the workers and the pairs kept are the most urgent of all, chosen once every pair was read.
+     *
      * @param int $mentorid The mentor.
      * @param array $workerids The workers the mentor follows.
-     * @return array List of records, by worker name: userid, pairs (list of records: competencyid,
-     *     shortname, contextid (the framework's), code (effective), expiry (YYYYMMDD or null)), compliant (int).
+     * @return array 'others' (int, the workers with something to report who are not listed) and 'workers', a list of
+     *     records by worker name: userid, user, pairs (list of records: competencyid, shortname, contextid (the
+     *     framework's), code (effective), expiry (YYYYMMDD or null)), more (int, the worker's open pairs not listed),
+     *     compliant (int).
      */
     public function report(int $mentorid, array $workerids): array {
+        global $DB;
+        $workers = $this->read($mentorid, $workerids);
+        $workers = array_filter($workers, fn(array $worker): bool => (bool) $worker['pairs']);
+        if (!$workers) {
+            return ['workers' => [], 'others' => 0];
+        }
+        $others = max(0, count($workers) - $this->maxworkers);
+        if ($others) {
+            // The most urgent pair first, then the most open pairs.
+            $urgency = array_map(fn(array $worker): array => [min($worker['keys']), -count($worker['pairs'])], $workers);
+            uksort($workers, fn(int $a, int $b): int => [$urgency[$a], $a] <=> [$urgency[$b], $b]);
+            $workers = array_slice($workers, 0, $this->maxworkers, true);
+        }
+        $listed = [];
+        foreach ($workers as $userid => $worker) {
+            $codes = $worker['pairs'];
+            if (count($codes) > $this->maxpairs) {
+                // Stable: the template's order between equally urgent pairs.
+                asort($worker['keys']);
+                $codes = array_slice(array_replace($worker['keys'], $codes), 0, $this->maxpairs, true);
+            }
+            $listed[$userid] = $codes;
+        }
+        $competencies = self::competencies(array_keys(array_replace(...$listed)));
+
+        $names = \core_user\fields::for_name()->get_sql('u', true);
+        [$userin, $userparams] = $DB->get_in_or_equal(array_keys($workers), SQL_PARAMS_NAMED, 'dgn');
+        $users = $DB->get_records_sql(
+            "SELECT u.id{$names->selects} FROM {user} u {$names->joins} WHERE u.id $userin ORDER BY u.lastname, u.firstname, u.id",
+            $userparams + $names->params
+        );
+        $report = [];
+        foreach ($users as $user) {
+            $userid = (int) $user->id;
+            $pairs = [];
+            foreach ($listed[$userid] as $competencyid => $code) {
+                if (isset($competencies[$competencyid])) {
+                    $pairs[] = (object) [
+                        'competencyid' => $competencyid,
+                        'shortname' => $competencies[$competencyid]->shortname,
+                        'contextid' => (int) $competencies[$competencyid]->contextid,
+                        'code' => $code,
+                        'expiry' => hub_query::expiry_day($workers[$userid]['keys'][$competencyid]),
+                    ];
+                }
+            }
+            $report[] = (object) [
+                'userid' => $userid,
+                'user' => $user,
+                'pairs' => $pairs,
+                'more' => count($workers[$userid]['pairs']) - count($listed[$userid]),
+                'compliant' => count($workers[$userid]['compliant']),
+            ];
+        }
+        return ['workers' => $report, 'others' => $others];
+    }
+
+    /**
+     * Every pair of the workers as the mentor sees it, in numbers alone: a mentor may follow thousands of workers.
+     *
+     * @param int $mentorid The mentor.
+     * @param array $workerids The workers the mentor follows.
+     * @return array Worker id => 'pairs' (competency id => effective status, of the pairs not compliant), 'keys' (of the
+     *     same pairs, competency id => the base set's "valid until" key) and 'compliant' (competency id => true).
+     */
+    private function read(int $mentorid, array $workerids): array {
         global $DB;
         $scope = hub_scope::for_user($mentorid);
         $system = \context_system::instance();
@@ -156,54 +249,45 @@ final class digest {
                     continue;
                 }
                 [$basesql, $params] = hub_query::base_sql($filter, $scope, $system);
-                $sql = "SELECT b.userid, b.competencyid, b.estatus, b.eexpiry, c.shortname, f.contextid
+                $sql = "SELECT b.userid, b.competencyid, b.estatus, b.eexpiry
                           FROM ($basesql) b
-                          JOIN {competency} c ON c.id = b.competencyid
-                          JOIN {competency_framework} f ON f.id = c.competencyframeworkid
                           JOIN {competency_templatecomp} tc ON tc.competencyid = b.competencyid AND tc.templateid = :dgtemplateid
                          WHERE b.userid $userin
                       ORDER BY b.userid, tc.sortorder, tc.id";
                 $rs = $DB->get_recordset_sql($sql, $params + $userparams + ['dgtemplateid' => (int) $templateid]);
                 foreach ($rs as $record) {
                     $userid = (int) $record->userid;
-                    $workers[$userid] ??= ['pairs' => [], 'compliant' => []];
+                    $workers[$userid] ??= ['pairs' => [], 'keys' => [], 'compliant' => []];
                     $competencyid = (int) $record->competencyid;
                     if ((int) $record->estatus === status::STATUS_VALID) {
                         $workers[$userid]['compliant'][$competencyid] = true;
                     } else {
-                        $workers[$userid]['pairs'][$competencyid] ??= (object) [
-                            'competencyid' => $competencyid,
-                            'shortname' => $record->shortname,
-                            'contextid' => (int) $record->contextid,
-                            'code' => (int) $record->estatus,
-                            'expiry' => hub_query::expiry_day((int) $record->eexpiry),
-                        ];
+                        $workers[$userid]['pairs'][$competencyid] ??= (int) $record->estatus;
+                        $workers[$userid]['keys'][$competencyid] ??= (int) $record->eexpiry;
                     }
                 }
                 $rs->close();
             }
         }
-        $workers = array_filter($workers, fn(array $worker): bool => (bool) $worker['pairs']);
-        if (!$workers) {
-            return [];
-        }
-        $names = \core_user\fields::for_name()->get_sql('u', true);
-        [$userin, $userparams] = $DB->get_in_or_equal(array_keys($workers), SQL_PARAMS_NAMED, 'dgn');
-        $users = $DB->get_records_sql(
-            "SELECT u.id{$names->selects} FROM {user} u {$names->joins} WHERE u.id $userin ORDER BY u.lastname, u.firstname, u.id",
-            $userparams + $names->params
+        return $workers;
+    }
+
+    /**
+     * The names of the competencies a digest lists, with the context each is formatted in.
+     *
+     * @param array $competencyids The competency ids.
+     * @return array Competency id => record: id, shortname, contextid (the framework's).
+     */
+    private static function competencies(array $competencyids): array {
+        global $DB;
+        [$insql, $params] = $DB->get_in_or_equal($competencyids, SQL_PARAMS_NAMED, 'dgc');
+        return $DB->get_records_sql(
+            "SELECT c.id, c.shortname, f.contextid
+               FROM {competency} c
+               JOIN {competency_framework} f ON f.id = c.competencyframeworkid
+              WHERE c.id $insql",
+            $params
         );
-        $report = [];
-        foreach ($users as $user) {
-            $worker = $workers[(int) $user->id];
-            $report[] = (object) [
-                'userid' => (int) $user->id,
-                'user' => $user,
-                'pairs' => array_values($worker['pairs']),
-                'compliant' => count($worker['compliant']),
-            ];
-        }
-        return $report;
     }
 
     /**
@@ -238,7 +322,7 @@ final class digest {
             return false;
         }
         $report = $this->report($mentorid, $workers);
-        if (!$report) {
+        if (!$report['workers']) {
             return false;
         }
         return alerts::in_language($mentor, fn(): bool => self::send_report($mentor, $report));
@@ -248,14 +332,14 @@ final class digest {
      * Compose a report in the current language and send it.
      *
      * @param \stdClass $mentor The mentor.
-     * @param array $report What report() returned.
+     * @param array $report What {@see self::report()} returned.
      * @return bool Whether core accepted the message.
      */
     private static function send_report(\stdClass $mentor, array $report): bool {
         $intro = get_string('digestintro', 'local_evidencehub');
         $text = [$intro];
         $html = '<p>' . s($intro) . '</p>';
-        foreach ($report as $worker) {
+        foreach ($report['workers'] as $worker) {
             $heading = get_string('digestworker', 'local_evidencehub', (object) [
                 'name' => fullname($worker->user),
                 'compliant' => $worker->compliant,
@@ -276,7 +360,21 @@ final class digest {
                 $text[] = '- ' . $line;
                 $html .= '<li>' . s($line) . '</li>';
             }
+            if ($worker->more) {
+                $line = get_string('digestmorepairs', 'local_evidencehub', $worker->more);
+                $text[] = '- ' . $line;
+                $html .= '<li>' . s($line) . '</li>';
+            }
             $html .= '</ul>';
+        }
+        if ($report['others']) {
+            $line = get_string('digestmoreworkers', 'local_evidencehub', (object) [
+                'listed' => count($report['workers']),
+                'others' => $report['others'],
+            ]);
+            $text[] = '';
+            $text[] = $line;
+            $html .= '<p>' . s($line) . '</p>';
         }
         $subject = get_string('digestsubject', 'local_evidencehub');
         return alerts::send(alerts::WEEKLY_DIGEST, $mentor, $subject, implode("\n", $text), $html);

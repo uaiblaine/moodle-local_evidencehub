@@ -578,4 +578,41 @@ final class report_services_test extends \advanced_testcase {
         $this->assertSame('write', $functions['local_evidencehub_report_rows']['type']);
         $this->assertSame('read', $functions['local_evidencehub_report_summary']['type']);
     }
+
+    /**
+     * A page turn, which asks for no counts, brings back no option but the one chosen; a counted read brings back the
+     * cohorts with pairs.
+     *
+     * @return void
+     */
+    public function test_an_uncounted_read_returns_the_chosen_option_alone(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/cohort/lib.php');
+        $cohorts = [];
+        foreach (['Day & night', 'Second'] as $name) {
+            $cohorts[$name] = $this->getDataGenerator()->create_cohort(['name' => $name]);
+            cohort_add_member($cohorts[$name]->id, $this->worker->id);
+        }
+        $rows = 'local_evidencehub_report_rows';
+        $options = function (bool $facets) use ($rows): array {
+            $response = $this->call($rows, $this->args($rows, ['scope' => 'all', 'facets' => $facets]));
+            $this->assertFalse($response['error'], json_encode($response['exception'] ?? null));
+            $this->assertSame($facets, $response['data']['counted']);
+            return array_map(
+                fn(array $filter): array => array_column($filter['options'], 'label'),
+                array_column($response['data']['filters'], null, 'name')
+            );
+        };
+        $counted = $options(true);
+        $this->assertSame(['Day & night', 'Second'], $counted['user:cohort']);
+        $this->assertNotEmpty($counted['validity:status']);
+        $this->assertSame([], array_filter($options(false)), 'An uncounted read returned options nobody chose.');
+
+        manager::reset_caches();
+        \local_evidencehub\reportbuilder\local\systemreports\hub_pairs::for_template(
+            \context_system::instance(),
+            $this->templateid
+        )->set_filter_values(['user:cohort_operator' => 1, 'user:cohort_value' => $cohorts['Day & night']->id]);
+        $this->assertSame(['user:cohort' => ['Day & night']], array_filter($options(false)));
+    }
 }

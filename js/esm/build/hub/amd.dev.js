@@ -18,10 +18,10 @@ const load = /* @__PURE__ */ __name(async (name) => {
   await requireAsync("core/first");
   return requireAsync(name);
 }, "load");
-const inspect = /* @__PURE__ */ __name(async (button, contextid, templateid) => {
+const inspect = /* @__PURE__ */ __name(async (button, contextid, templateid, onSaved) => {
   try {
     const drawer = await load("local_evidencehub/drawer");
-    await drawer.open(button, contextid, templateid);
+    await drawer.open(button, contextid, templateid, onSaved);
   } catch (error) {
     try {
       const notification = await load("core/notification");

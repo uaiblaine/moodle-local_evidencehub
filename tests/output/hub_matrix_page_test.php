@@ -331,4 +331,83 @@ final class hub_matrix_page_test extends \advanced_testcase {
         $this->assertStringContainsString('data-region="local-evidencehub-reportview"', $html);
         $this->assertStringNotContainsString('local-evidencehub-matrix', $html);
     }
+
+    /**
+     * Every status has a sign of its own, seen without its colour, in the cells and in the legend that explains them;
+     * assistive technology reads the label alone.
+     *
+     * @return void
+     */
+    public function test_each_status_has_a_sign_of_its_own(): void {
+        global $PAGE;
+        $this->mock_clock_with_frozen(make_timestamp(2026, 6, 1, 12));
+        $competencies = $this->competencies(7);
+        $templateid = $this->template($competencies);
+        $worker = $this->worker($templateid, ['firstname' => 'Ana', 'lastname' => 'Souza']);
+        $codes = [status::STATUS_UNVERIFIED, status::STATUS_VALID, status::STATUS_DUE, status::STATUS_CRITICAL,
+            status::STATUS_EXPIRED];
+        foreach ($codes as $index => $code) {
+            // The same day for the due and the critical pair: only the policies tell their thresholds apart.
+            $this->status_row((int) $worker->id, $competencies[$index], $code, 20260620);
+        }
+        $this->status_row((int) $worker->id, $competencies[5], status::STATUS_VALID, 20260620, 'aso');
+        $this->setUser($this->reader());
+        $html = $PAGE->get_renderer('core')->render_from_template('local_evidencehub/hub_matrix', $this->export($templateid));
+        $document = new \DOMDocument();
+        $document->loadHTML('<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR);
+        $xpath = new \DOMXPath($document);
+        $sign = function (\DOMElement $element) use ($xpath): string {
+            $lock = $xpath->query('.//*[contains(@class, "fa-lock") or contains(@src, "locked")]', $element)->length;
+            return trim($xpath->evaluate('string(self::*)', $element)) . ($lock ? 'lock' : '');
+        };
+
+        $cells = [];
+        foreach ($xpath->query('//button[@data-action="inspect"]') as $button) {
+            $hidden = $xpath->query('./*[contains(@class, "visually-hidden")]', $button)->item(0);
+            $button->removeChild($hidden);
+            $mark = $xpath->query('./*[contains(@class, "local-evidencehub-mark")]', $button)->item(0);
+            $this->assertSame('true', $mark?->getAttribute('aria-hidden') ?? 'true');
+            $cells[(int) $button->getAttribute('data-status')] = $mark === null ? $sign($button) : $mark->textContent;
+        }
+        $this->assertEqualsCanonicalizing(status::effective_codes(), array_keys($cells));
+        $this->assertNotContains('', $cells);
+        $this->assertCount(7, array_unique($cells), json_encode($cells));
+
+        $legend = [];
+        foreach ($xpath->query('//*[contains(@class, "local-evidencehub-swatch")]') as $index => $swatch) {
+            $this->assertSame('true', $swatch->getAttribute('aria-hidden'));
+            $legend[status::effective_codes()[$index]] = $sign($swatch);
+        }
+        $this->assertEquals($cells, $legend);
+    }
+
+    /**
+     * A page past the last, as the one a decision emptied, answers the last one with its pager and its export; the
+     * control: a page there is.
+     *
+     * @return void
+     */
+    public function test_a_page_past_the_last_answers_the_last(): void {
+        global $PAGE;
+        [$c1] = $this->competencies(1);
+        $templateid = $this->template([$c1]);
+        $perpage = min(reportengine::PERPAGES);
+        for ($i = 0; $i <= $perpage; $i++) {
+            $this->worker($templateid, ['firstname' => 'Ana', 'lastname' => sprintf('Worker%03d', $i)]);
+        }
+        $system = \context_system::instance();
+        $export = function (int $page) use ($system, $templateid, $perpage, $PAGE): array {
+            manager::reset_caches();
+            $report = hub_pairs::for_template($system, $templateid, ['scope' => reportengine::SCOPE_ALL]);
+            return (new hub_matrix_page($system, $report, reportengine::SCOPE_ALL, $page, $perpage))
+                ->export_for_template($PAGE->get_renderer('core'));
+        };
+        $last = $export(1);
+        $this->assertSame([sprintf('Ana Worker%03d', $perpage)], array_column($last['rows'], 'workername'));
+        $past = $export(5);
+        $this->assertTrue($past['hasrows']);
+        $this->assertSame($last['rows'], $past['rows']);
+        $this->assertSame($last['pagingbar'], $past['pagingbar']);
+        $this->assertCount($perpage, $export(0)['rows']);
+    }
 }

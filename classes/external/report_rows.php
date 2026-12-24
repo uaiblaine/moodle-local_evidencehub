@@ -170,7 +170,10 @@ final class report_rows extends external_api {
                     'html' => new external_value(PARAM_RAW, 'Formatted cell'),
                 ])),
             ])),
-            'counted' => new external_value(PARAM_BOOL, 'Whether the filters\' options carry their counts'),
+            'counted' => new external_value(
+                PARAM_BOOL,
+                'Whether the filters\' options carry their counts; without them only a filter\'s chosen option is returned'
+            ),
             'filters' => new external_multiple_structure(new external_single_structure([
                 'name' => new external_value(PARAM_RAW, 'Filter unique identifier'),
                 'title' => new external_value(PARAM_RAW, 'Title, plain'),

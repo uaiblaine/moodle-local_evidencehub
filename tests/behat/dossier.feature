@@ -53,3 +53,19 @@ Feature: Readiness dossiers
     Then I should see "A*** S***"
     And I should see "Authentic dossier"
     And I should not see "Ana Souza"
+
+  Scenario: Revoking a dossier asks first
+    Given I log in as "manager1"
+    And I am on the "Electricians" "local_evidencehub > Matrix" page
+    And I click on "[data-region='worker']" "css_element" in the "Ana Souza" "table_row"
+    And I click on "[data-region='worker']" "css_element" in the "Bia Lima" "table_row"
+    And I press "Export dossiers"
+    And I run all adhoc tasks
+    And I am on the "worker1" "local_evidencehub > Evidence" page
+    When I click on "Revoke" "button" in the ".local-evidencehub-shared-table" "css_element"
+    And I click on "Cancel" "button" in the "Revoke" "dialogue"
+    Then I should see "Not revoked" in the ".local-evidencehub-shared-table" "css_element"
+    When I click on "Revoke" "button" in the ".local-evidencehub-shared-table" "css_element"
+    And I click on "Revoke" "button" in the "Revoke" "dialogue"
+    Then I should see "The dossier was revoked"
+    And I should see "Revoked on" in the ".local-evidencehub-shared-table" "css_element"

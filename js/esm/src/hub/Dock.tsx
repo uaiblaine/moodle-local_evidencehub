@@ -36,7 +36,7 @@ type DockProps = {
     count: number,
     /** The distinct workers of those rows. */
     workers: number,
-    /** Whether the export has been posted: the button acts once. */
+    /** Whether the export has been posted: the button acts once. Not disabled, which would take the focus away. */
     posting: boolean,
     onExport: () => void,
 };
@@ -56,7 +56,12 @@ export const Dock = ({labels, count, workers, posting, onExport}: DockProps): Re
             </span>
         </span>
         <div className="local-evidencehub-rview-dockactions">
-            <button type="button" className="btn btn-primary" disabled={posting} onClick={onExport}>
+            <button
+                type="button"
+                className={`btn btn-primary${posting ? ' disabled' : ''}`}
+                aria-disabled={posting || undefined}
+                onClick={posting ? undefined : onExport}
+            >
                 {labels.exportdossiers}
             </button>
         </div>
