@@ -10,8 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Version 2026100531: the evidence page of another person opens for a reviewer who may not see that person's profile. On
   a site that displays developer messages, with messaging, blogs and notes out of the reviewer's reach, it stopped with
-  "Undefined variable $addbefore", raised by the forum's entry in the person's navigation menu. That menu now appears
-  only to viewers who may see the profile.
+  "Undefined variable $addbefore", raised by the forum's entry in the person's navigation menu. With messaging off, that
+  menu, and the person's name in the breadcrumb, now appear only to viewers with `moodle/user:viewdetails` over the
+  person; with messaging on, as Moodle installs it, nothing changes in them.
 - In the same version, the hub's menus are as wide as their widest item, so the hint of "Automatic" ("Cards on a narrow
   screen") is no longer drawn over the label.
 - In the same version, no page runs past the side of a phone's screen: the shared dossiers, the validity policies and

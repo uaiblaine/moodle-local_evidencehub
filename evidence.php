@@ -54,10 +54,10 @@ if (!\core_competency\user_evidence::can_read_user($userid)) {
 
 // Only now, for a reader of the worker's evidence, does the page name the worker.
 if ($userid != $USER->id) {
-    // The worker's own branch only for a viewer whom core gives a link in it (global_navigation::load_for_user()'s
-    // "View profile"): without viewdetails it may hold nothing, and mod_forum_extend_navigation_user() warns on an
-    // empty one.
-    if (has_capability('moodle/user:viewdetails', $context)) {
+    // The worker's own branch only where core puts a link in it before it asks the plugins
+    // (global_navigation::load_for_user()): "Messages" for everybody while messaging is on, "View profile" with
+    // viewdetails. Without either it may hold nothing, and mod_forum_extend_navigation_user() warns on an empty one.
+    if (!empty($CFG->messaging) || has_capability('moodle/user:viewdetails', $context)) {
         $PAGE->navigation->extend_for_user($user);
     }
     $PAGE->set_heading(fullname($user));

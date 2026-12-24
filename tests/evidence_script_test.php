@@ -147,6 +147,39 @@ final class evidence_script_test extends \advanced_testcase {
     }
 
     /**
+     * With messaging on, as core installs it, the worker's menu is never empty: a reviewer without the profile in the
+     * worker's own context keeps it, and with it the page's place in the navigation. Here core shows them the profile
+     * all the same, as the teacher of a course the worker is in.
+     *
+     * @return void
+     */
+    public function test_messaging_keeps_the_menu_of_a_reviewer_without_the_profile(): void {
+        global $PAGE;
+        set_config('messaging', 1);
+        $context = \context_user::instance($this->worker->id);
+        $reviewer = $this->user_with(['moodle/competency:userevidenceview']);
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($this->worker->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($reviewer->id, $course->id, 'editingteacher');
+        $this->setUser($reviewer);
+        $this->assertFalse(has_capability('moodle/user:viewdetails', $context), 'Precondition: not in the worker\'s context.');
+        $this->assertTrue(\core\user::can_view_profile($this->worker), 'Precondition: core shows the profile.');
+
+        $html = $this->run_page();
+        $this->build_navigation();
+
+        $this->assertStringContainsString($this->evidence, $html);
+        $menu = $PAGE->navigation->find('user' . $this->worker->id, \navigation_node::TYPE_USER);
+        $this->assertInstanceOf(\navigation_node::class, $menu, 'The worker\'s menu is in the navigation.');
+        $this->assertTrue($menu->isactive, 'The page stands under the worker in the breadcrumb.');
+        $this->assertContains(
+            get_string('forumposts', 'forum'),
+            array_map(fn(\navigation_node $node): string => (string) $node->text, iterator_to_array($menu->children, false)),
+            'The forum\'s callback ran on the menu.'
+        );
+    }
+
+    /**
      * Without the reading of the worker's evidence the page is refused before it names the worker.
      *
      * @return void
