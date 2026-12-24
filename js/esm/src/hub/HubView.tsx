@@ -237,6 +237,16 @@ const regionFacts = (labels: Record<string, string>, rows: RowsAnswer | null, un
 });
 
 /**
+ * Whether anything narrows the rows: a filter, the search, or a scope other than every pair.
+ *
+ * @param {Array} filters The filters as drawn.
+ * @param {object} query What is asked for.
+ * @returns {boolean} Whether something does.
+ */
+const isNarrowed = (filters: Filter[], query: RowsQuery): boolean =>
+    filters.some((filter) => filter.applied) || query.search !== '' || query.scope !== 'all';
+
+/**
  * The hub's view.
  *
  * @param {object} props The props hub_report_view::props() wrote; see ViewProps.
@@ -981,7 +991,6 @@ const HubView = (props: ViewProps): ReactElement => {
         });
     };
 
-    const filtered = filters.some((filter) => filter.applied) || current.search !== '' || current.scope !== 'all';
     const identity = allcolumns.filter((column) => column.key.startsWith('identity:'));
     const shown = allcolumns.filter((column) => column.key === 'worker' || column.key === 'competency'
         || (!column.fixed && column.active));
@@ -1109,7 +1118,7 @@ const HubView = (props: ViewProps): ReactElement => {
                 loading={rowsloading || writing}
                 {...regionFacts(labels, rows, unread, unsaved)}
                 error={rowserror}
-                filtered={filtered}
+                filtered={isNarrowed(filters, current)}
                 cards={cards}
                 narrow={narrow}
                 skeleton={{columns: skeleton, lead: 'worker', widths, sizing: SIZING}}

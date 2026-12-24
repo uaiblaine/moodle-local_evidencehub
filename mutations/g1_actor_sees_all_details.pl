@@ -1,1 +1,1 @@
-s/(function export_details\(.*?)\n\s*if \(!\$own\) \{\n[^}]*\}\n/$1\n/s;
+s/'m\.userid', 'm\.verifiedby'\)/'m.userid', (string) \$userid)/;

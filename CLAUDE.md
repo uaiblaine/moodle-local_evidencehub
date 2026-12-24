@@ -183,7 +183,8 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
   `validate` and PostgreSQL accept `sensitive`, which only MySQL reserves, and the install fails on MariaDB alone.
 - **A decision carries the digest of what its verifier was shown** (`details::digests()`): the page and the drawer
   print it beside the button, read before the content they show; `verify.php` (the form) never works it out, and
-  `decide()` compares it under the lock. A new surface that offers "Verify or reject" passes `data-digest`.
+  `decide()` compares it under the lock. A new surface that offers "Verify or reject" passes `data-digest` and names every
+  competency linked, since the decision counts for all of them.
 - **A link made after the decision resets it, for every competency** (`observer::linked()`), when the new one's
   policy requires verification and the actor may not decide; `may_decide()` is false in a "Log in as" session. A
   reset that finds the `meta_<id>` lock held is queued (`task\reset_decision`), never lost.
@@ -229,7 +230,8 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
 - **Privacy:** deleting an actor (verifier, issuer, requester of others' dossiers) leaves their columns in other
   workers' rows, as core competencies do. A new user column goes into `get_metadata()`; `provider_test` checks it.
   A deleted worker's trail, dossiers and exports are found in the **system** context once core removed the user
-  context (`provider::OWNED`); a new table with rows of one user joins that list.
+  context (`provider::OWNED`), and so is what an actor did about them (`provider::ACTED`); a new table joins the list
+  that fits. `get_users_in_context()` lists no actor there: whoever it lists is deleted with the context.
 - **The status is recomputed, never patched**: every writer goes through `status_repository::recompute()`;
   observers only pick pairs, and skip its own core history entry, or each recomputation would start another (notes).
 - **A status change and its core log entry commit together**; `validity_status_changed` fires after the commit,

@@ -1,1 +1,1 @@
-s/(function export_trail\(.*?)\n\s*if \(!\$own\) \{\n[^}]*\}\n/$1\n/s;
+s/'a\.relateduserid', 'a\.userid'\)/'a.relateduserid', (string) \$userid)/;

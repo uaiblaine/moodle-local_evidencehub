@@ -114,6 +114,7 @@ const regionFacts = /* @__PURE__ */ __name((labels, rows, unread, unsaved) => ({
   total: rows?.total ?? 0,
   problem: unsaved ? labels.saveerror : labels.loaderror
 }), "regionFacts");
+const isNarrowed = /* @__PURE__ */ __name((filters, query) => filters.some((filter) => filter.applied) || query.search !== "" || query.scope !== "all", "isNarrowed");
 const HubView = /* @__PURE__ */ __name((props) => {
   const { labels, reportid } = props;
   const target = useMemo(
@@ -582,7 +583,6 @@ const HubView = /* @__PURE__ */ __name((props) => {
       pairs: chosen.map((row) => ({ userid: row.userid, competencyid: row.competencyid }))
     });
   }, "onExport");
-  const filtered = filters.some((filter) => filter.applied) || current.search !== "" || current.scope !== "all";
   const identity = allcolumns.filter((column) => column.key.startsWith("identity:"));
   const shown = allcolumns.filter((column) => column.key === "worker" || column.key === "competency" || !column.fixed && column.active);
   const cards = view === "cards" || view === "auto" && narrow;
@@ -603,7 +603,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 993,
+        lineNumber: 1002,
         columnNumber: 13
       }
     ) : /* @__PURE__ */ jsxDEV(
@@ -626,7 +626,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1003,
+        lineNumber: 1012,
         columnNumber: 13
       }
     );
@@ -659,7 +659,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1033,
+        lineNumber: 1042,
         columnNumber: 13
       }
     ),
@@ -730,7 +730,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1044,
+        lineNumber: 1053,
         columnNumber: 13
       }
     ),
@@ -741,13 +741,13 @@ const HubView = /* @__PURE__ */ __name((props) => {
         loading: rowsloading || writing,
         ...regionFacts(labels, rows, unread, unsaved),
         error: rowserror,
-        filtered,
+        filtered: isNarrowed(filters, current),
         cards,
         narrow,
         skeleton: { columns: skeleton, lead: "worker", widths, sizing: SIZING },
         dock: rows !== null && decides && chosen.length > 0 ? /* @__PURE__ */ jsxDEV(Dock, { labels, count: chosen.length, workers, posting, onExport }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-          lineNumber: 1117,
+          lineNumber: 1126,
           columnNumber: 21
         }) : null,
         onRetry: () => retry({ rows: true, facets: true, band: false }),
@@ -757,7 +757,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1107,
+        lineNumber: 1116,
         columnNumber: 13
       }
     ),
@@ -778,13 +778,13 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1124,
+        lineNumber: 1133,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-    lineNumber: 1032,
+    lineNumber: 1041,
     columnNumber: 9
   });
 }, "HubView");

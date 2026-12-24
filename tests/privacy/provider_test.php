@@ -130,6 +130,21 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * Delete an account, and its context as core's hourly context_cleanup_task does.
+     *
+     * @param string $name A key of the scenario.
+     * @return void
+     */
+    private function remove_account(string $name): void {
+        global $DB;
+        $userid = $this->w[$name]->id;
+        delete_user($this->w[$name]);
+        $DB->delete_records('context', ['contextlevel' => CONTEXT_USER, 'instanceid' => $userid]);
+        \context_helper::reset_caches();
+        $this->assertFalse(\context_user::instance($userid, IGNORE_MISSING), 'Precondition: the context is gone.');
+    }
+
+    /**
      * The export path of an evidence's details.
      *
      * @param \stdClass $meta The details row.
@@ -955,6 +970,88 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertFalse($DB->record_exists('local_evidencehub_export', ['id' => $ownexport->id]));
         $this->assertSame($other, $this->rows_about('b'));
         $this->assertSame([], $contexts());
+    }
+
+    /**
+     * An actor still finds and exports what they did about a worker whose context is gone, in the system context:
+     * their own entries and dossiers alone. The system lists only the users without a context, so its deletions
+     * never take an actor for one, and theirs leave the worker's rows.
+     *
+     * @return void
+     */
+    public function test_an_actor_exports_what_they_did_about_a_worker_without_a_context(): void {
+        $system = \context_system::instance();
+        $contexts = fn(string $name): array => array_map(
+            'intval',
+            provider::get_contexts_for_userid((int) $this->w[$name]->id)->get_contextids()
+        );
+        foreach (['verifier', 'requester', 'other'] as $name) {
+            $this->assertNotContains((int) $system->id, $contexts($name), 'Control: every worker has a context.');
+        }
+        $this->remove_account('a');
+
+        $this->assertEqualsCanonicalizing([(int) $system->id, $this->ctx('b')->id], $contexts('verifier'));
+        $this->assertEqualsCanonicalizing(
+            [(int) $system->id, $this->ctx('b')->id, $this->ctx('requester')->id],
+            $contexts('requester')
+        );
+        $this->assertSame([], $contexts('other'));
+        $this->assertSame([$this->ctx('b')->id], $contexts('b'), 'A worker who acted on nobody.');
+
+        $this->export_context_data_for_user((int) $this->w['verifier']->id, $system, 'local_evidencehub');
+        $writer = writer::with_context($system);
+        $entries = $writer->get_data($this->path('privacy:path:trail'))->entries;
+        $this->assertCount(1, $entries, 'Neither what the worker did, nor what the verifier did about b.');
+        $this->assertSame(get_string('yes'), $entries[0]->byyou);
+        $this->assertEquals($this->w['metaa']->userevidenceid, $entries[0]->userevidenceid);
+        $this->assertSame([], (array) $writer->get_data($this->path('privacy:path:dossiers', $this->w['dossiera']->code)));
+
+        writer::reset();
+        $this->export_context_data_for_user((int) $this->w['requester']->id, $system, 'local_evidencehub');
+        $writer = writer::with_context($system);
+        $dossier = $writer->get_data($this->path('privacy:path:dossiers', $this->w['dossiera']->code));
+        $this->assertSame(get_string('yes'), $dossier->createdbyyou);
+        $this->assertSame([], (array) $writer->get_data($this->path('privacy:path:dossiers', $this->w['dossierb']->code)));
+        $this->assertSame([], (array) $writer->get_data($this->path('privacy:path:trail')));
+        $this->assertSame([], (array) $writer->get_data($this->path('privacy:path:requests')), 'They are in the own context.');
+
+        writer::reset();
+        $this->export_context_data_for_user((int) $this->w['other']->id, $system, 'local_evidencehub');
+        $this->assertFalse(writer::with_context($system)->has_any_data());
+
+        $userlist = new userlist($system, 'local_evidencehub');
+        provider::get_users_in_context($userlist);
+        $this->assertSame([(int) $this->w['a']->id], array_map('intval', $userlist->get_userids()));
+        $kept = $this->rows_about('a');
+        $this->assertSame(['meta' => 0, 'status' => 0, 'audit' => 2, 'dossier' => 1], $kept);
+        foreach (['verifier', 'requester'] as $name) {
+            provider::delete_data_for_user(new approved_contextlist($this->w[$name], 'local_evidencehub', [$system->id]));
+        }
+        $this->assertSame($kept, $this->rows_about('a'));
+    }
+
+    /**
+     * An actor whose own context is gone too exports, in the system, what is about them and what they did about
+     * another worker without a context, in one trail.
+     *
+     * @return void
+     */
+    public function test_a_deleted_actor_exports_both_sides_in_the_system(): void {
+        $system = \context_system::instance();
+        $this->getDataGenerator()->get_plugin_generator('local_evidencehub')->create_audit(
+            $this->w['metab'],
+            (int) $this->w['a']->id,
+            audit::ACTION_VERIFIED
+        );
+        $this->remove_account('a');
+        $trail = function () use ($system): array {
+            writer::reset();
+            $this->export_context_data_for_user((int) $this->w['a']->id, $system, 'local_evidencehub');
+            return writer::with_context($system)->get_data($this->path('privacy:path:trail'))->entries;
+        };
+        $this->assertCount(2, $trail(), 'Control: worker b has a context, which holds what was done about them.');
+        $this->remove_account('b');
+        $this->assertCount(3, $trail());
     }
 
     /**

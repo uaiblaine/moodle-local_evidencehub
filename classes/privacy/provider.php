@@ -170,6 +170,13 @@ class provider implements
         'local_evidencehub_export' => 'requestedby',
     ];
 
+    /** @var array The tables whose rows also name who acted on them => the column naming the actor. */
+    private const array ACTED = [
+        'local_evidencehub_meta' => 'verifiedby',
+        'local_evidencehub_audit' => 'userid',
+        'local_evidencehub_dossier' => 'createdby',
+    ];
+
     /**
      * The condition that a user has no user context any more.
      *
@@ -197,8 +204,38 @@ class provider implements
     }
 
     /**
+     * The condition of the rows of a table a user's export shows in a context: in a user context every row about its
+     * user to that user, and to anybody else the rows they acted on; in the system context the rows about a worker
+     * who has no context left, to that worker and to whoever acted on them.
+     *
+     * @param \context $context A user context, or the system.
+     * @param int $userid The user whose data is exported.
+     * @param string $subject The column naming the worker, with its table's alias.
+     * @param string $actor The column naming the actor, with its table's alias.
+     * @return array [the condition, its parameters].
+     */
+    private static function shown_rows(\context $context, int $userid, string $subject, string $actor): array {
+        if ($context->contextlevel == CONTEXT_SYSTEM) {
+            return [
+                "($subject = :subject OR $actor = :actor) AND " . self::without_context($subject),
+                ['subject' => $userid, 'actor' => $userid],
+            ];
+        }
+        $where = "$subject = :subject";
+        $params = ['subject' => (int) $context->instanceid];
+        if ($params['subject'] !== $userid) {
+            $where .= " AND $actor = :actor";
+            $params['actor'] = $userid;
+        }
+        return [$where, $params];
+    }
+
+    /**
      * The contexts holding the user's data, as the worker or as an actor: user contexts, and the system for the rows
-     * of a user whose own context is gone.
+     * about a worker whose own context is gone.
+     *
+     * {@see self::get_users_in_context()} lists for the system the workers alone, never the actors: whoever it lists
+     * there is deleted with the context, and an actor's own rows would go with the ones they acted on.
      *
      * @param int $userid The user.
      * @return contextlist
@@ -244,13 +281,15 @@ class provider implements
         ", ['level' => $level, 'userid' => $userid]);
 
         foreach (self::OWNED as $table => $column) {
-            $contextlist->add_from_sql("
-                SELECT ctx.id
-                  FROM {context} ctx
-                 WHERE ctx.contextlevel = :level
-                       AND EXISTS (SELECT 1 FROM {{$table}} o WHERE o.$column = :userid AND "
-                . self::without_context("o.$column") . ")
-            ", ['level' => CONTEXT_SYSTEM, 'userid' => $userid]);
+            foreach (array_filter([$column, self::ACTED[$table] ?? null]) as $named) {
+                $contextlist->add_from_sql("
+                    SELECT ctx.id
+                      FROM {context} ctx
+                     WHERE ctx.contextlevel = :level
+                           AND EXISTS (SELECT 1 FROM {{$table}} o WHERE o.$named = :userid AND "
+                    . self::without_context("o.$column") . ")
+                ", ['level' => CONTEXT_SYSTEM, 'userid' => $userid]);
+            }
         }
 
         [$isplugins, $reportparams] = reportpersistents::is_plugins('r');
@@ -318,8 +357,8 @@ class provider implements
     }
 
     /**
-     * Export the user's data: everything about them in their own context, and in another worker's
-     * context the rows they acted on.
+     * Export the user's data: everything about them in their own context, in another worker's context the rows they
+     * acted on, and in the system context both for the workers who have no context left ({@see self::shown_rows()}).
      *
      * @param approved_contextlist $contextlist The approved contexts.
      * @return void
@@ -328,15 +367,13 @@ class provider implements
     public static function export_user_data(approved_contextlist $contextlist): void {
         $userid = (int) $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
-            $subjectid = self::subject_of($context, $userid);
-            if ($subjectid === null) {
+            if (!in_array((int) $context->contextlevel, [CONTEXT_USER, CONTEXT_SYSTEM], true)) {
                 continue;
             }
-            $own = $subjectid === $userid;
-            static::export_details($context, $subjectid, $userid, $own);
-            static::export_trail($context, $subjectid, $userid, $own);
-            static::export_dossiers($context, $subjectid, $userid, $own);
-            if ($own) {
+            static::export_details($context, $userid);
+            static::export_trail($context, $userid);
+            static::export_dossiers($context, $userid);
+            if (self::subject_of($context, $userid) === $userid) {
                 static::export_statuses($context, $userid);
                 static::export_requests($context, $userid);
                 static::export_report_filters($context, $userid);
@@ -477,20 +514,13 @@ class provider implements
      * The details of a worker's evidence: all of them for the worker, those verified by the user
      * otherwise.
      *
-     * @param \context $context The worker's user context.
-     * @param int $subjectid The worker.
+     * @param \context $context The worker's user context, or the system ({@see self::shown_rows()}).
      * @param int $userid The user whose data is exported.
-     * @param bool $own Whether the user is the worker.
      * @return void
      */
-    protected static function export_details(\context $context, int $subjectid, int $userid, bool $own): void {
+    protected static function export_details(\context $context, int $userid): void {
         global $DB;
-        $where = 'm.userid = :subject';
-        $params = ['subject' => $subjectid];
-        if (!$own) {
-            $where .= ' AND m.verifiedby = :userid';
-            $params['userid'] = $userid;
-        }
+        [$where, $params] = self::shown_rows($context, $userid, 'm.userid', 'm.verifiedby');
         $records = $DB->get_records_sql("
             SELECT m.*, ue.name AS evidencename, t.name AS typename
               FROM {local_evidencehub_meta} m
@@ -526,20 +556,16 @@ class provider implements
      * The audit trail of a worker's evidence: all of it for the worker, the user's own actions
      * otherwise.
      *
-     * @param \context $context The worker's user context.
-     * @param int $subjectid The worker.
+     * @param \context $context The worker's user context, or the system ({@see self::shown_rows()}).
      * @param int $userid The user whose data is exported.
-     * @param bool $own Whether the user is the worker.
      * @return void
      */
-    protected static function export_trail(\context $context, int $subjectid, int $userid, bool $own): void {
+    protected static function export_trail(\context $context, int $userid): void {
         global $DB;
-        $conditions = ['relateduserid' => $subjectid];
-        if (!$own) {
-            $conditions['userid'] = $userid;
-        }
+        [$where, $params] = self::shown_rows($context, $userid, 'a.relateduserid', 'a.userid');
+        $sql = "SELECT a.* FROM {local_evidencehub_audit} a WHERE $where ORDER BY a.timecreated, a.id";
         $entries = [];
-        foreach ($DB->get_records('local_evidencehub_audit', $conditions, 'timecreated, id') as $record) {
+        foreach ($DB->get_records_sql($sql, $params) as $record) {
             $entries[] = (object) [
                 'userevidenceid' => $record->userevidenceid,
                 'action' => audit::label($record->action),
@@ -560,20 +586,13 @@ class provider implements
      * The dossiers issued about a worker: all of them for the worker, those the user issued
      * otherwise.
      *
-     * @param \context $context The worker's user context.
-     * @param int $subjectid The worker.
+     * @param \context $context The worker's user context, or the system ({@see self::shown_rows()}).
      * @param int $userid The user whose data is exported.
-     * @param bool $own Whether the user is the worker.
      * @return void
      */
-    protected static function export_dossiers(\context $context, int $subjectid, int $userid, bool $own): void {
+    protected static function export_dossiers(\context $context, int $userid): void {
         global $DB;
-        $where = 'd.userid = :subject';
-        $params = ['subject' => $subjectid];
-        if (!$own) {
-            $where .= ' AND d.createdby = :userid';
-            $params['userid'] = $userid;
-        }
+        [$where, $params] = self::shown_rows($context, $userid, 'd.userid', 'd.createdby');
         $records = $DB->get_records_sql("
             SELECT d.*, t.shortname AS templatename
               FROM {local_evidencehub_dossier} d
