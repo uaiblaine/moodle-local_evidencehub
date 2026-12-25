@@ -157,7 +157,10 @@ final class hub_view_source_test extends \basic_testcase {
     public function test_rows_of_other_filters_are_not_taken(): void {
         $view = $this->source('hub/HubView.tsx');
         $this->assertStringContainsString('downloadheld={bandwriting || misfit}', $view);
-        $this->assertStringContainsString('offers && !props.downloadheld ? props.formats.map(', $this->source('hub/Bar.tsx'));
+        // Held in its place, and with no link to press.
+        $bar = $this->source('hub/Bar.tsx');
+        $this->assertStringContainsString('downloads={props.downloadheld ? [] : downloads}', $bar);
+        $this->assertStringContainsString('downloadsHeld={props.downloadheld && downloads.length > 0}', $bar);
         $this->assertStringContainsString('const others = misfit || (outdated && rowserror);', $view);
         $this->assertStringContainsString('list.filter((row) => others || !row.selectable)', $view);
         $this->assertStringContainsString('!bandwriting && !outdated && selected.has(row.id)', $view);
@@ -178,7 +181,9 @@ final class hub_view_source_test extends \basic_testcase {
                 $users[] = substr($file->getPathname(), strlen($root));
             }
         }
-        $this->assertSame(['datareport/cells.tsx'], $users);
+        sort($users);
+        // The other is the filter bar kit's, for the icons its assets rendered: it remembers its markup too.
+        $this->assertSame(['datareport/cells.tsx', 'dimensionskit/Icon.tsx'], $users);
         $this->assertStringContainsString("\nexport const Html = memo(Drawn);\n", (string) file_get_contents($root . $users[0]));
     }
 

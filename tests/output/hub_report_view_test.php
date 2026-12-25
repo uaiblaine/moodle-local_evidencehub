@@ -46,13 +46,11 @@ final class hub_report_view_test extends \advanced_testcase {
     ];
 
     /**
-     * Label names the shared parts read only in a branch the hub never reaches, each with the branch.
-     *
-     * - grouping, allgroupings, moregroupsgrouping: a group facet's groupings, which no hub filter has;
-     * - waitminutes, waithours, waitdayshours, waitdays: str.ts duration(), the reference's wait, never called.
+     * Label names the shared parts read only in a branch the hub never reaches: str.ts duration(), the reference's wait,
+     * never called.
      */
     private const array UNREACHED = [
-        'grouping', 'allgroupings', 'moregroupsgrouping', 'waitminutes', 'waithours', 'waitdayshours', 'waitdays',
+        'waitminutes', 'waithours', 'waitdayshours', 'waitdays',
     ];
 
     #[\Override]

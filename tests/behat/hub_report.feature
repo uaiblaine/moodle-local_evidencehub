@@ -43,11 +43,11 @@ Feature: The hub's list of pairs as a data report
     When I am on the "Electricians" "local_evidencehub > Hub" page
     Then I should see "Ana Souza" in the "[data-region='local-evidencehub-rows']" "css_element"
     And I should see "Bia Lima" in the "[data-region='local-evidencehub-rows']" "css_element"
-    And I should see "2 pairs" in the "[data-region='local-evidencehub-total']" "css_element"
+    And I should see "2 pairs" in the "[data-region='local-evidencehub-kit-total']" "css_element"
     And I should see "Pairs needing attention" in the "[data-region='local-evidencehub-band']" "css_element"
     And I should not see "Fire" in the "[data-region='local-evidencehub-rows']" "css_element"
-    When I click on "All" "button" in the "[data-region='local-evidencehub-bar']" "css_element"
-    Then I should see "4 pairs" in the "[data-region='local-evidencehub-total']" "css_element"
+    When I click on "All" "button" in the "[data-region='local-evidencehub-kit-bar']" "css_element"
+    Then I should see "4 pairs" in the "[data-region='local-evidencehub-kit-total']" "css_element"
     And I should see "Fire" in the "[data-region='local-evidencehub-rows']" "css_element"
 
   Scenario: A status from the filter panel narrows the pairs and shows a chip that removes it
@@ -55,9 +55,9 @@ Feature: The hub's list of pairs as a data report
     And I am on the "Electricians" "local_evidencehub > Hub" page
     And I should see "Bia Lima" in the "[data-region='local-evidencehub-rows']" "css_element"
     When I press "Filters"
-    And I click on "Expired 1" "button" in the "[data-region='local-evidencehub-bar'] [role='dialog']" "css_element"
+    And I click on "Expired 1" "button" in the "[data-region='local-evidencehub-kit-bar'] [role='dialog']" "css_element"
     And I press "Show 1"
-    Then I should see "Status: Expired" in the "[data-region='local-evidencehub-chips']" "css_element"
+    Then I should see "Status: Expired" in the "[data-region='local-evidencehub-kit-chips']" "css_element"
     And I should see "Ana Souza" in the "[data-region='local-evidencehub-rows']" "css_element"
     And I should not see "Bia Lima" in the "[data-region='local-evidencehub-rows']" "css_element"
     When I press "Remove filter Status: Expired"
@@ -78,10 +78,10 @@ Feature: The hub's list of pairs as a data report
     And I should see "Ana Souza" in the "[data-region='local-evidencehub-rows']" "css_element"
     And I should not see "Issue date" in the "[data-region='local-evidencehub-rows']" "css_element"
     When I press "Columns"
-    And I click on "Issue date" "button" in the "[data-region='local-evidencehub-bar'] [role='menu'][aria-label='Columns']" "css_element"
+    And I click on "Issue date" "button" in the "[data-region='local-evidencehub-kit-bar'] [role='menu'][aria-label='Columns']" "css_element"
     Then I should see "Issue date" in the "[data-region='local-evidencehub-rows']" "css_element"
     And I should see "Ana Souza" in the "[data-region='local-evidencehub-rows']" "css_element"
-    When I click on "Issue date" "button" in the "[data-region='local-evidencehub-bar'] [role='menu'][aria-label='Columns']" "css_element"
+    When I click on "Issue date" "button" in the "[data-region='local-evidencehub-kit-bar'] [role='menu'][aria-label='Columns']" "css_element"
     Then I should not see "Issue date" in the "[data-region='local-evidencehub-rows']" "css_element"
 
   Scenario: View switches the rows to cards, and "Table view" shows core's table
@@ -129,10 +129,10 @@ Feature: The hub's list of pairs as a data report
     Given I log in as "manager1"
     And I am on the "Electricians" "local_evidencehub > Hub" page
     And I should see "Bia Lima" in the "[data-region='local-evidencehub-rows']" "css_element"
-    And I click on "All" "button" in the "[data-region='local-evidencehub-bar']" "css_element"
-    And I should see "4 pairs" in the "[data-region='local-evidencehub-total']" "css_element"
+    And I click on "All" "button" in the "[data-region='local-evidencehub-kit-bar']" "css_element"
+    And I should see "4 pairs" in the "[data-region='local-evidencehub-kit-total']" "css_element"
     When I press "Download"
-    Then "Comma separated values (.csv)" "link" should exist in the "[data-region='local-evidencehub-bar'] [role='menu'][aria-label='Download']" "css_element"
+    Then "Comma separated values (.csv)" "link" should exist in the "[data-region='local-evidencehub-kit-bar'] [role='menu'][aria-label='Download']" "css_element"
     And the "href" attribute of "Comma separated values (.csv)" "link" should contain "download=csv"
     And the "href" attribute of "Comma separated values (.csv)" "link" should contain "scope=all"
     And the "href" attribute of "Comma separated values (.csv)" "link" should contain "sesskey="

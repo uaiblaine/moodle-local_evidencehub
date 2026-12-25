@@ -1052,6 +1052,7 @@ const HubView = (props: ViewProps): ReactElement => {
             />
             <Bar
                 labels={labels}
+                assets={props.assets}
                 narrow={narrow}
                 scope={current.scope}
                 summary={summary}

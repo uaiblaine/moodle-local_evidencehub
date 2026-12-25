@@ -16,10 +16,12 @@
 
 namespace local_evidencehub\output;
 
+use core\output\pix_icon;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\output\single_select;
 use core\output\templatable;
+use local_evidencehub\local\dimensionskit\assets;
 use local_evidencehub\local\dossier_builder;
 use local_evidencehub\local\hub_access;
 use local_evidencehub\local\plaintext;
@@ -126,8 +128,22 @@ class hub_report_view implements renderable, templatable {
             ]))->out(false),
             'formats' => self::formats(),
             'exportform' => $exportform,
+            'assets' => self::assets(),
             'labels' => self::labels(),
         ];
+    }
+
+    /**
+     * The filter bar's words and icons, with the icon of the matrix, which its View menu links.
+     *
+     * @return array strings and icons, each name => value.
+     */
+    private static function assets(): array {
+        global $OUTPUT;
+
+        $assets = assets::export();
+        $assets['icons']['matrix'] = $OUTPUT->render(new pix_icon('matrix', '', 'local_evidencehub'));
+        return $assets;
     }
 
     /**
@@ -158,7 +174,8 @@ class hub_report_view implements renderable, templatable {
     }
 
     /**
-     * The strings the component draws, by the name it reads them under, in the plain spelling.
+     * The strings the component draws, by the name it reads them under, in the plain spelling; the filter bar's own
+     * words are in the assets.
      *
      * A literal per string, so tools that check string ids find every one of them. Strings that take a value
      * arrive with their placeholder, which the client fills (js/esm/src/datareport/str.ts). The names the shared
@@ -171,32 +188,19 @@ class hub_report_view implements renderable, templatable {
             'accounts' => get_string('reportviewaccounts', 'local_evidencehub'),
             'activeonly' => get_string('reportviewactiveonly', 'local_evidencehub'),
             'all' => get_string('huball', 'local_evidencehub'),
-            'always' => get_string('reportviewalways', 'local_evidencehub'),
-            'any' => get_string('reportviewany', 'local_evidencehub'),
             'attention' => get_string('hubneedsattention', 'local_evidencehub'),
             'attentionsub' => get_string('reportviewattentionsub', 'local_evidencehub'),
             'attentiontile' => get_string('reportviewattentiontile', 'local_evidencehub'),
             'bandlabel' => get_string('reportviewbandlabel', 'local_evidencehub'),
+            'bar' => get_string('reportviewbar', 'local_evidencehub'),
             'bystatus' => get_string('reportviewbystatus', 'local_evidencehub'),
             'caption' => get_string('reportviewcaption', 'local_evidencehub'),
-            'cards' => get_string('reportviewcards', 'local_evidencehub'),
-            'clearall' => get_string('reportviewclearall', 'local_evidencehub'),
-            'clearfilters' => get_string('reportviewclearfilters', 'local_evidencehub'),
-            'cleartext' => get_string('reportviewcleartext', 'local_evidencehub'),
-            'columns' => get_string('reportviewcolumns', 'local_evidencehub'),
             'coretable' => get_string('hubtableview', 'local_evidencehub'),
-            'count' => get_string('hubtotal', 'local_evidencehub'),
-            'count_one' => get_string('reportviewcount_one', 'local_evidencehub'),
-            'defaultcolumns' => get_string('reportviewdefaultcolumns', 'local_evidencehub'),
             'dock' => get_string('reportviewdock', 'local_evidencehub'),
-            'download' => get_string('hubdownload', 'local_evidencehub'),
             'empty' => get_string('reportviewempty', 'local_evidencehub'),
             'expiring' => get_string('reportviewexpiring', 'local_evidencehub'),
             'expiringsub' => get_string('reportviewexpiringsub', 'local_evidencehub'),
             'exportdossiers' => get_string('dossierexport', 'local_evidencehub'),
-            'filterchip' => get_string('reportviewfilterchip', 'local_evidencehub'),
-            'filters' => get_string('reportviewfilters', 'local_evidencehub'),
-            'filterson' => get_string('reportviewfilterson', 'local_evidencehub'),
             'grid' => get_string('reportviewgrid', 'local_evidencehub'),
             'hiddenworkers' => get_string('hubhiddenworkers', 'local_evidencehub'),
             'includesuspended' => get_string('hubsuspended', 'local_evidencehub'),
@@ -209,49 +213,38 @@ class hub_report_view implements renderable, templatable {
             'more' => get_string('reportviewmore', 'local_evidencehub'),
             'morefilters' => get_string('reportviewmorefilters', 'local_evidencehub'),
             'morefiltershelp' => get_string('reportviewmorefiltersnote', 'local_evidencehub'),
-            'moregroups' => get_string('reportviewmoreoptions', 'local_evidencehub'),
             'next' => get_string('reportviewnext', 'local_evidencehub'),
             'nocohortmatch' => get_string('reportviewnocohortmatch', 'local_evidencehub'),
             'nocompetencymatch' => get_string('reportviewnocompetencymatch', 'local_evidencehub'),
             'nomatch' => get_string('reportviewnomatch', 'local_evidencehub'),
             'nomatchhelp' => get_string('reportviewnomatchhelp', 'local_evidencehub'),
-            'nooptionmatch' => get_string('reportviewnooptionmatch', 'local_evidencehub'),
             'noworst' => get_string('reportviewnoworst', 'local_evidencehub'),
             'pageof' => get_string('reportviewpageof', 'local_evidencehub'),
             'pages' => get_string('reportviewpages', 'local_evidencehub'),
             'perpage' => get_string('hubperpage', 'local_evidencehub'),
             'presetevidence' => get_string('reportviewpresetevidence', 'local_evidencehub'),
-            'presets' => get_string('reportviewpresets', 'local_evidencehub'),
             'presetvalidity' => get_string('reportviewpresetvalidity', 'local_evidencehub'),
             'previous' => get_string('reportviewprevious', 'local_evidencehub'),
             'range' => get_string('reportviewrange', 'local_evidencehub'),
             'ready' => get_string('reportviewready', 'local_evidencehub'),
             'readynone' => get_string('reportviewreadynone', 'local_evidencehub'),
             'readysub' => get_string('reportviewreadysub', 'local_evidencehub'),
-            'removefilter' => get_string('reportviewremovefilter', 'local_evidencehub'),
-            'resetwidths' => get_string('reportviewresetwidths', 'local_evidencehub'),
             'resize' => get_string('reportviewresize', 'local_evidencehub'),
             'retry' => get_string('reportviewretry', 'local_evidencehub'),
             'saveerror' => get_string('reportviewsaveerror', 'local_evidencehub'),
             'scope' => get_string('reportviewscope', 'local_evidencehub'),
             'scrollhint' => get_string('reportviewscrollhint', 'local_evidencehub'),
             'search' => get_string('hubsearch', 'local_evidencehub'),
-            'searchchip' => get_string('reportviewsearchchip', 'local_evidencehub'),
             'searchcohorts' => get_string('reportviewsearchcohorts', 'local_evidencehub'),
             'searchcompetencies' => get_string('reportviewsearchcompetencies', 'local_evidencehub'),
-            'searchoptions' => get_string('reportviewsearchoptions', 'local_evidencehub'),
             'selected' => get_string('reportviewselected', 'local_evidencehub'),
             'selectedworkers' => get_string('reportviewselectedworkers', 'local_evidencehub'),
             'selectedworkers_one' => get_string('reportviewselectedworkers_one', 'local_evidencehub'),
             'selectpage' => get_string('hubselectall', 'local_evidencehub'),
             'selectrow' => get_string('hubselectrow', 'local_evidencehub'),
-            'show' => get_string('reportviewshow', 'local_evidencehub'),
-            'showcount' => get_string('reportviewshowcount', 'local_evidencehub'),
             'showpairsof' => get_string('reportviewshowpairsof', 'local_evidencehub'),
-            'table' => get_string('reportviewtable', 'local_evidencehub'),
-            'view' => get_string('reportviewview', 'local_evidencehub'),
-            'viewauto' => get_string('reportviewviewauto', 'local_evidencehub'),
-            'viewautohint' => get_string('reportviewviewautohint', 'local_evidencehub'),
+            'thing' => get_string('reportviewthing', 'local_evidencehub'),
+            'things' => get_string('reportviewthings', 'local_evidencehub'),
             'worker' => get_string('worker', 'local_evidencehub'),
             'workers' => get_string('reportviewworkers', 'local_evidencehub'),
             'workerssub' => get_string('reportviewworkerssub', 'local_evidencehub'),

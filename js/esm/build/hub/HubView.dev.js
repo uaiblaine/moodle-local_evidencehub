@@ -667,6 +667,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       Bar,
       {
         labels,
+        assets: props.assets,
         narrow,
         scope: current.scope,
         summary,
@@ -747,7 +748,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
         skeleton: { columns: skeleton, lead: "worker", widths, sizing: SIZING },
         dock: rows !== null && decides && chosen.length > 0 ? /* @__PURE__ */ jsxDEV(Dock, { labels, count: chosen.length, workers, posting, onExport }, void 0, false, {
           fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-          lineNumber: 1126,
+          lineNumber: 1127,
           columnNumber: 21
         }) : null,
         onRetry: () => retry({ rows: true, facets: true, band: false }),
@@ -757,7 +758,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1116,
+        lineNumber: 1117,
         columnNumber: 13
       }
     ),
@@ -778,7 +779,7 @@ const HubView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/evidencehub/js/esm/src/hub/HubView.tsx",
-        lineNumber: 1133,
+        lineNumber: 1134,
         columnNumber: 17
       }
     ) : null

@@ -28,8 +28,8 @@ namespace local_evidencehub\local;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
- * The plugin's standalone link buttons and "Clear all" carry no underline, at rest or hovered, in either colour mode:
- * the last rules of styles.css list them, outweigh core's dark-mode underline of a region's links and Bootstrap's
+ * The plugin's standalone link buttons carry no underline, at rest or hovered, in either colour mode: the last rules of
+ * styles.css before the filter bar kit's block list them, outweigh core's dark-mode underline of a region's links and Bootstrap's
  * hover, and every btn-link the plugin draws is in the list.
  *
  * They are actions standing on their own, never a link inside prose, so the pointer changes their ink and the focus
@@ -81,7 +81,7 @@ final class link_buttons_css_test extends \advanced_testcase {
                 $this->css(),
                 $match
             ),
-            'The link buttons\' two rules are the last of styles.css.'
+            'The link buttons\' two rules are in styles.css.'
         );
         $split = fn(string $list): array => array_map('trim', explode(",\n", trim($list)));
         return [$split($match[1]), $match[2], $split($match[3]), $match[4]];
@@ -151,49 +151,6 @@ final class link_buttons_css_test extends \advanced_testcase {
             );
         }
         $this->assertCount(3, $rest, 'Precondition: the three kinds of link button.');
-    }
-
-    /**
-     * "Clear all" has no underline at rest or hovered, takes the brand ink on hover, and its twin under the page's two
-     * ids outweighs core's dark-mode underline.
-     *
-     * @return void
-     */
-    public function test_clear_all_wears_the_designs_skin(): void {
-        $css = $this->css();
-        $this->assertSame(
-            1,
-            preg_match('~^\.local-evidencehub-rview \.local-evidencehub-rview-clearall \{\n(.*?)\n\}\n~ms', $css, $rest)
-        );
-        $this->assertStringContainsString('color: var(--local-evidencehub-ink);', $rest[1]);
-        $this->assertStringContainsString('text-decoration: none;', $rest[1]);
-        $this->assertStringNotContainsString('underline', $rest[1]);
-        $this->assertSame(
-            1,
-            preg_match('~^\.local-evidencehub-rview \.local-evidencehub-rview-clearall:hover \{\n(.*?)\n\}\n~ms', $css, $hover)
-        );
-        $this->assertStringContainsString('color: var(--local-evidencehub-brand-ink);', $hover[1]);
-        $this->assertStringContainsString('text-decoration: none;', $hover[1]);
-
-        $twin = self::PAGE . ' .local-evidencehub-rview .local-evidencehub-rview-clearall';
-        $this->assertSame(
-            1,
-            preg_match('~^' . preg_quote($twin, '~') . ' \{\n(.*?)\n\}\n~ms', $css, $under),
-            'Clear all has its twin under the page\'s two ids.'
-        );
-        $this->assertSame('text-decoration: none;', trim($under[1]));
-        $this->assertSame(
-            1,
-            preg_match(
-                '~^' . preg_quote($twin, '~') . ':hover,\n' . preg_quote($twin, '~') . ':focus \{\n(.*?)\n\}\n~ms',
-                $css,
-                $twinhover
-            )
-        );
-        $this->assertStringContainsString('color: var(--local-evidencehub-brand-ink);', $twinhover[1]);
-        $this->assertStringNotContainsString('underline', $twinhover[1]);
-        $cores = $this->cores_dark_underline('#region-main');
-        $this->assertGreaterThan(0, self::specificity($twin) <=> $cores, 'The twin outweighs core\'s underline.');
     }
 
     /**

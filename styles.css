@@ -219,17 +219,15 @@
    copied from enrol_apply's course report and its approval queue (the Design System's data-report.md) under this
    plugin's prefix. Its root is the shell's wrapper, .local-evidencehub-rview, which declares every token the view
    paints with (tokens.md): each the family name theme_dimensions declares, then Bootstrap's, then Bootstrap 5.3's
-   light default. Every layer the view opens (menus, the panel, the dock) is drawn inside this root, so no other
-   root is needed; the inspection drawer is the plugin's own core/modal and declares its own. Dark mode is
+   light default. The dock is drawn inside this root; the filter bar and its layers are the kit's (the block that ends
+   this file) and declare their own, as the inspection drawer, the plugin's own core/modal, does. Dark mode is
    Bootstrap's data-bs-theme, which moves the --bs-* links; the plugin redeclares only the values it authors. */
 .local-evidencehub-rview {
     --local-evidencehub-surface: var(--dimensions-surface, var(--bs-body-bg, #fff));
     --local-evidencehub-surface-alt: var(--dimensions-surface-alt, var(--bs-tertiary-bg, #f8f9fa));
     --local-evidencehub-surface-inset: var(--dimensions-surface-inset, var(--bs-secondary-bg, #e9ecef));
     --local-evidencehub-hover: var(--dimensions-hover, var(--bs-primary-bg-subtle, #cfe2ff));
-    --local-evidencehub-pressed: var(--dimensions-pressed, var(--bs-primary-bg-subtle, #cfe2ff));
     --local-evidencehub-line: var(--dimensions-line, var(--bs-border-color, #dee2e6));
-    --local-evidencehub-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
     --local-evidencehub-ink: var(--dimensions-ink, var(--bs-body-color, #212529));
     --local-evidencehub-ink-strong: var(--dimensions-ink-strong, var(--bs-emphasis-color, #000));
     --local-evidencehub-ink-muted: var(--dimensions-ink-muted, var(--bs-secondary-color, rgba(33, 37, 41, .75)));
@@ -237,7 +235,6 @@
     --local-evidencehub-accent: var(--dimensions-accent, var(--bs-link-color, #0f6cbf));
     --local-evidencehub-accent-hover: var(--dimensions-accent-hover, var(--bs-link-hover-color, #0a58ca));
     --local-evidencehub-brand-fill: var(--dimensions-brand-fill, var(--bs-primary, #0f6cbf));
-    --local-evidencehub-on-brand-fill: var(--dimensions-on-brand-fill, #fff);
     --local-evidencehub-brand-ink: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis, #052c65));
     --local-evidencehub-brand-tint: var(--dimensions-brand-tint, var(--bs-primary-bg-subtle, #cfe2ff));
     --local-evidencehub-brand-edge: var(--dimensions-brand-edge, var(--bs-primary-border-subtle, #9ec5fe));
@@ -263,15 +260,10 @@
     --local-evidencehub-radius-sm: var(--dimensions-radius-sm, 6px);
     --local-evidencehub-radius-md: var(--dimensions-radius-md, 8px);
     --local-evidencehub-radius-lg: var(--dimensions-radius-lg, 12px);
-    --local-evidencehub-radius-xl: var(--dimensions-radius-xl, 16px);
-    /* The elevation's literal default on its own line, so the chain fits the line length. */
-    --local-evidencehub-elevation-sm-default: 0 1px 2px rgba(7, 0, 147, .08), 0 1px 3px rgba(7, 0, 147, .06);
-    --local-evidencehub-elevation-sm: var(--dimensions-elevation-sm, var(--local-evidencehub-elevation-sm-default));
     --local-evidencehub-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(7, 0, 147, .10));
     --local-evidencehub-motion-fast: var(--dimensions-motion-fast, 150ms);
     --local-evidencehub-motion-base: var(--dimensions-motion-base, 250ms);
     --local-evidencehub-motion-ease: var(--dimensions-motion-ease, cubic-bezier(.4, 0, .2, 1));
-    --local-evidencehub-bar-inner: 2rem;
     color: var(--local-evidencehub-ink);
 }
 
@@ -279,14 +271,7 @@
 body[data-bs-theme="dark"] .local-evidencehub-rview,
 [data-bs-theme="dark"] body .local-evidencehub-rview {
     --local-evidencehub-shadow: var(--dimensions-shadow, rgb(0 0 0 / 50%));
-    --local-evidencehub-elevation-sm-default: 0 1px 2px rgba(0, 0, 0, .5);
     --local-evidencehub-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(0, 0, 0, .55));
-}
-
-@media (pointer: coarse) {
-    .local-evidencehub-rview {
-        --local-evidencehub-bar-inner: 2.25rem;
-    }
 }
 
 .local-evidencehub-rview .local-evidencehub-rview-tablelink {
@@ -573,728 +558,21 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     height: 100%;
 }
 
-.local-evidencehub-rview .local-evidencehub-rview-input {
-    margin-top: 0.375rem;
+/* The shared filter bar has no outer margin, so the list under it keeps the distance. */
+.local-evidencehub-rview [data-region="local-evidencehub-rows"] {
+    margin-top: 0.75rem;
 }
 
-/* Segmented control (segmented-control.md). */
-.local-evidencehub-rview .local-evidencehub-rview-seg {
-    color: var(--local-evidencehub-ink-muted);
-    background: var(--local-evidencehub-surface-inset);
-    border: 1px solid transparent;
-    border-radius: var(--local-evidencehub-radius-lg);
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.125rem;
-    padding: 0.1875rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-seg-cell {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-radius: var(--local-evidencehub-radius-md);
-    color: var(--local-evidencehub-ink-muted);
-    display: inline-flex;
-    font-size: 0.875rem;
-    font-weight: 500;
-    gap: 0.375rem;
-    height: var(--local-evidencehub-bar-inner);
-    padding: 0 0.75rem;
-    transition:
-        background-color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease),
-        color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-seg-cell:hover {
-    color: var(--local-evidencehub-ink);
-    transition-duration: var(--local-evidencehub-motion-fast);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-seg-cell[aria-checked="true"] {
-    background: var(--local-evidencehub-surface);
-    box-shadow: var(--local-evidencehub-elevation-sm);
-    color: var(--local-evidencehub-ink);
-    font-weight: 600;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-seg--small .local-evidencehub-rview-seg-cell {
-    font-size: 0.8125rem;
-    height: 1.75rem;
-    padding: 0 0.5rem;
-}
-
-/* Filter bar (filter-bar.md, icon-button.md, counter.md, tooltip.md). */
-.local-evidencehub-rview .local-evidencehub-rview-bar {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-    position: relative;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar-spacer {
-    flex: 1 1 0;
-}
-
-/* The row of controls (the cluster, then the search's capsule) is the panel's anchor, so the panel
-   hangs under the controls and never under the chips row below them. */
-.local-evidencehub-rview .local-evidencehub-rview-bar-controls {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    justify-content: flex-end;
-    margin-inline-start: auto;
-    position: relative;
-}
-
-/* A button that opens a menu and its menu: the menu hangs under the button, at its end. */
-.local-evidencehub-rview .local-evidencehub-rview-anchor {
-    display: inline-flex;
-    position: relative;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar-cluster {
-    color: var(--local-evidencehub-ink-muted);
-    align-items: center;
-    background: var(--local-evidencehub-surface-inset);
-    border-radius: var(--local-evidencehub-radius-lg);
-    display: inline-flex;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar-count {
-    color: var(--local-evidencehub-ink-muted);
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    padding: 0 0.5rem 0 0.75rem;
-    white-space: nowrap;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-capsule {
-    color: var(--local-evidencehub-ink-muted);
-    align-items: center;
-    background: var(--local-evidencehub-surface);
-    border: 1px solid var(--local-evidencehub-line);
-    border-radius: var(--local-evidencehub-radius-lg);
-    box-shadow: var(--local-evidencehub-elevation-sm);
-    display: inline-flex;
-    gap: 0.125rem;
-    padding: 0.1875rem;
-    position: relative;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-iconbtn {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-radius: var(--local-evidencehub-radius-md);
-    color: var(--local-evidencehub-ink-muted);
-    display: inline-flex;
-    gap: 0.125rem;
-    height: var(--local-evidencehub-bar-inner);
-    justify-content: center;
-    min-width: var(--local-evidencehub-bar-inner);
-    padding: 0 0.375rem;
-    position: relative;
-    transition:
-        background-color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease),
-        color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-iconbtn:hover {
-    background: var(--local-evidencehub-surface-alt);
-    color: var(--local-evidencehub-ink);
-    transition-duration: var(--local-evidencehub-motion-fast);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-iconbtn[aria-expanded="true"] {
-    background: var(--local-evidencehub-brand-tint);
-    color: var(--local-evidencehub-brand-ink);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-iconbtn[aria-disabled="true"] {
-    background: transparent;
-    color: var(--local-evidencehub-ink-faint);
-    cursor: default;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-chevron {
-    height: 0.75rem;
-    width: 0.75rem;
-}
-
-/* The tooltip naming an icon button or the eraser after 100 ms of rest on hover or keyboard focus
-   (tooltip.md): the balloon above the host, wrapping at 260 px, with its arrow; the host's aria-label is
-   the name. Never while the host's own menu or panel is open. */
-.local-evidencehub-rview [data-local-evidencehub-tip]::after,
-.local-evidencehub-rview [data-local-evidencehub-tip]::before {
-    left: 50%;
-    opacity: 0;
-    pointer-events: none;
-    position: absolute;
-    transition: opacity var(--local-evidencehub-motion-fast) ease;
-}
-
-.local-evidencehub-rview [data-local-evidencehub-tip]::after {
-    background: var(--local-evidencehub-ink);
-    border-radius: var(--local-evidencehub-radius-sm);
-    bottom: calc(100% + 0.5rem);
-    box-shadow: 0 0.5rem 1rem var(--local-evidencehub-shadow);
-    color: var(--local-evidencehub-surface);
-    content: attr(data-local-evidencehub-tip);
-    font-size: 0.75rem;
-    font-weight: 400;
-    line-height: 1.35;
-    max-width: 16.25rem;
-    padding: 0.35rem 0.55rem;
-    text-align: center;
-    transform: translateX(-50%);
-    white-space: normal;
-    width: max-content;
-    z-index: 20;
-}
-
-.local-evidencehub-rview [data-local-evidencehub-tip]::before {
-    border: 5px solid transparent;
-    border-top-color: var(--local-evidencehub-ink);
-    bottom: calc(100% - 0.125rem);
-    content: "";
-    margin-left: -5px;
-    z-index: 21;
-}
-
-.local-evidencehub-rview [data-local-evidencehub-tip]:not([aria-expanded="true"]):hover::after,
-.local-evidencehub-rview [data-local-evidencehub-tip]:not([aria-expanded="true"]):hover::before,
-.local-evidencehub-rview [data-local-evidencehub-tip]:not([aria-expanded="true"]):focus-visible::after,
-.local-evidencehub-rview [data-local-evidencehub-tip]:not([aria-expanded="true"]):focus-visible::before {
-    opacity: 1;
-    transition-delay: 100ms;
-}
-
-/* The search's capsule ends the bar: the balloons of its button and of the eraser line up with their
-   host's end edge, so they stay over the bar, the arrow still over the host's middle. */
-.local-evidencehub-rview .local-evidencehub-rview-searchcap [data-local-evidencehub-tip]::after {
-    left: auto;
-    right: 0;
-    transform: none;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-badge {
-    background: var(--local-evidencehub-brand-fill);
-    border-radius: 50rem;
-    color: var(--local-evidencehub-on-brand-fill);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    height: 1rem;
-    line-height: 1rem;
-    min-width: 1rem;
-    padding: 0 0.25rem;
-    position: absolute;
-    right: -0.25rem;
-    text-align: center;
-    top: -0.25rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-search {
-    align-items: center;
-    background: var(--local-evidencehub-surface-inset);
-    border-radius: var(--local-evidencehub-radius-md);
-    color: var(--local-evidencehub-ink-muted);
-    display: inline-flex;
-    gap: 0.375rem;
-    height: var(--local-evidencehub-bar-inner);
-    padding: 0 0.5rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-search:focus-within {
-    outline: var(--local-evidencehub-focus-width) solid var(--local-evidencehub-focus-ring);
-    outline-offset: 2px;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-search input {
-    appearance: none;
-    background: transparent;
-    border: 0;
-    color: var(--local-evidencehub-ink);
-    font-size: 0.875rem;
-    min-width: 60px;
-    outline: none;
-    width: 190px;
-}
-
-/* The browser's own clear button goes: the eraser is the one control that clears, and never a cross. */
-.local-evidencehub-rview .local-evidencehub-rview-search input::-webkit-search-cancel-button {
-    display: none;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-eraser {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-radius: var(--local-evidencehub-radius-xs);
-    color: var(--local-evidencehub-ink-muted);
-    display: inline-flex;
-    flex: none;
-    height: 1.5rem;
-    justify-content: center;
-    margin-inline-end: -0.25rem;
-    padding: 0;
-    position: relative;
-    transition:
-        background-color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease),
-        color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease);
-    width: 1.5rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-eraser:hover {
-    background: var(--local-evidencehub-surface-alt);
-    color: var(--local-evidencehub-ink);
-    transition-duration: var(--local-evidencehub-motion-fast);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-eraser:focus-visible {
-    outline: var(--local-evidencehub-focus-width) solid var(--local-evidencehub-focus-ring);
-    outline-offset: 0.125rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-spin {
-    border: 2px solid var(--local-evidencehub-line);
-    border-radius: 50%;
-    border-top-color: var(--local-evidencehub-brand-fill);
-    flex: none;
-    height: 0.875rem;
-    width: 0.875rem;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .local-evidencehub-rview .local-evidencehub-rview-spin {
-        animation: local-evidencehub-rview-spin 700ms linear infinite;
-    }
-}
-
-@keyframes local-evidencehub-rview-spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-/* Chips (chip.md). */
-.local-evidencehub-rview .local-evidencehub-rview-chips {
-    align-items: center;
-    display: flex;
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-chips[hidden] {
-    display: none;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-chip {
-    align-items: center;
-    background: var(--local-evidencehub-brand-tint);
-    border: 1px solid var(--local-evidencehub-brand-edge);
-    border-radius: var(--local-evidencehub-radius-sm);
-    color: var(--local-evidencehub-brand-ink);
-    display: inline-flex;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    gap: 0.375rem;
-    height: 1.75rem;
-    max-width: 100%;
-    padding: 0 0.375rem 0 0.5rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-chip span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-chip .local-evidencehub-rview-icon {
-    height: 0.75rem;
-    width: 0.75rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-clearall {
-    background: none;
-    border: 0;
-    color: var(--local-evidencehub-ink);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    padding: 0 0.25rem;
-    text-decoration: none;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-clearall:hover {
-    color: var(--local-evidencehub-brand-ink);
-    text-decoration: none;
-}
-
-/* Menus (menu.md) and the filter panel (filter-panel.md, panel-popover-sheet.md). A menu hangs under
-   its own button (its anchor), the panel under the row of controls; both at that box's end. */
-.local-evidencehub-rview .local-evidencehub-rview-menu,
-.local-evidencehub-rview .local-evidencehub-rview-fpanel {
-    color: var(--local-evidencehub-ink);
-    background: var(--local-evidencehub-surface);
-    border: 1px solid var(--local-evidencehub-line);
-    box-shadow: var(--local-evidencehub-elevation-md);
-    max-height: 70vh;
-    position: absolute;
-    right: 0;
-    top: calc(100% + 0.375rem);
-    z-index: 20;
-}
-
-/* As wide as its widest item (D185): sized by its narrow anchor, it would put a label's hint on three lines. */
-.local-evidencehub-rview .local-evidencehub-rview-menu {
-    border-radius: var(--local-evidencehub-radius-md);
-    max-width: 24rem;
-    min-width: 13.75rem;
-    overflow: auto;
-    padding: 0.25rem;
-    width: max-content;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu[hidden],
-.local-evidencehub-rview .local-evidencehub-rview-fpanel[hidden] {
-    display: none;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-sep {
-    background: var(--local-evidencehub-line);
-    height: 1px;
-    margin: 0.25rem 0;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-item {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-radius: var(--local-evidencehub-radius-xs);
-    color: var(--local-evidencehub-ink);
-    display: flex;
-    font-size: 0.875rem;
-    gap: 0.5rem;
-    min-height: 2rem;
-    padding: 0.25rem 0.5rem;
-    text-align: start;
-    text-decoration: none;
-    transition:
-        background-color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease),
-        color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease);
-    width: 100%;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-item:hover {
-    background: var(--local-evidencehub-hover);
-    color: var(--local-evidencehub-brand-ink);
-    transition-duration: var(--local-evidencehub-motion-fast);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-item:active {
-    background: var(--local-evidencehub-pressed);
-    color: var(--local-evidencehub-brand-ink);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-item:focus-visible {
-    outline-offset: -2px;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-item[aria-disabled="true"] {
-    background: transparent;
-    color: var(--local-evidencehub-ink-faint);
-    cursor: default;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-item[aria-checked="true"] {
-    font-weight: 600;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-item > .local-evidencehub-rview-icon:first-child {
-    color: var(--local-evidencehub-ink-muted);
-    transition:
-        color var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease),
-        transform var(--local-evidencehub-motion-base) var(--local-evidencehub-motion-ease);
-}
-
-/* On hover the leading icon takes the item's ink and moves 2 px towards the label (hover.md). */
-.local-evidencehub-rview-menu-item:not([aria-disabled="true"]):hover > .local-evidencehub-rview-icon:first-child {
-    color: var(--local-evidencehub-brand-ink);
-    transform: translateX(0.125rem);
-    transition-duration: var(--local-evidencehub-motion-fast);
-}
-
-/* RTLCSS does not mirror transform, so the shift towards the label needs its own direction. */
-.dir-rtl .local-evidencehub-rview-menu-item:not([aria-disabled="true"]):hover > .local-evidencehub-rview-icon:first-child {
-    transform: translateX(-0.125rem);
-}
-
-/* The label never narrows under its longest word (no min-width of 0), or the hint beside it is drawn over it. */
-.local-evidencehub-rview .local-evidencehub-rview-menu-label {
-    flex: 1 1 auto;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-hint {
-    color: var(--local-evidencehub-ink-muted);
-    font-size: 0.75rem;
-    font-weight: 400;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-tick {
-    color: var(--local-evidencehub-brand-ink);
-    visibility: hidden;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-menu-item[aria-checked="true"] .local-evidencehub-rview-tick {
-    visibility: visible;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-box {
-    align-items: center;
-    border: 1px solid var(--local-evidencehub-control-line);
-    border-radius: var(--local-evidencehub-radius-xs);
-    display: inline-flex;
-    flex: none;
-    height: 1rem;
-    justify-content: center;
-    width: 1rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-box .local-evidencehub-rview-icon {
-    color: var(--local-evidencehub-on-brand-fill);
-    height: 0.75rem;
-    visibility: hidden;
-    width: 0.75rem;
-}
-
-.local-evidencehub-rview [aria-checked="true"] > .local-evidencehub-rview-box,
-.local-evidencehub-rview [aria-pressed="true"] > .local-evidencehub-rview-box {
-    color: var(--local-evidencehub-on-brand-fill);
-    background: var(--local-evidencehub-brand-fill);
-    border-color: var(--local-evidencehub-brand-fill);
-}
-
-.local-evidencehub-rview [aria-checked="true"] > .local-evidencehub-rview-box .local-evidencehub-rview-icon,
-.local-evidencehub-rview [aria-pressed="true"] > .local-evidencehub-rview-box .local-evidencehub-rview-icon {
-    visibility: visible;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-fpanel {
-    border-radius: var(--local-evidencehub-radius-lg);
-    display: flex;
-    flex-direction: column;
-    max-width: 100%;
-    min-width: 18.75rem;
-    width: 24rem;
-}
-
-/* The groups scroll; the foot stays in view under them. */
-.local-evidencehub-rview .local-evidencehub-rview-fpanel-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 0.75rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-fgroup {
+/* "Accounts" ends the filter panel's facets. On a phone the panel is a sheet that leaves the report's root, so nothing
+   here reads a token of it: the text takes the panel's colour. */
+.local-evidencehub-accounts {
     margin-bottom: 0.75rem;
 }
 
-.local-evidencehub-rview .local-evidencehub-rview-fpanel-head {
-    color: var(--local-evidencehub-ink-muted);
-    display: block;
+.local-evidencehub-accounts-head {
     font-size: 0.75rem;
     font-weight: 600;
-    padding: 0 0 0.375rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-fpanel-opts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-fpanel-opt {
-    align-items: center;
-    background: var(--local-evidencehub-surface);
-    border: 1px solid var(--local-evidencehub-control-line);
-    border-radius: var(--local-evidencehub-radius-sm);
-    color: var(--local-evidencehub-ink);
-    display: inline-flex;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    gap: 0.375rem;
-    line-height: 1.25;
-    /* A minimum, not a height: an admission route's label is a sentence, and wraps in the panel. */
-    min-height: 1.75rem;
-    padding: 0.1875rem 0.5rem;
-    text-align: left;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-fpanel-opt[aria-checked="true"] {
-    background: var(--local-evidencehub-brand-tint);
-    border-color: var(--local-evidencehub-brand-edge);
-    color: var(--local-evidencehub-brand-ink);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-optlist {
-    border: 1px solid var(--local-evidencehub-line);
-    border-radius: var(--local-evidencehub-radius-md);
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    margin-top: 0.375rem;
-    max-height: 15rem;
-    overflow-y: auto;
-    padding: 0.25rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-optrow {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-radius: var(--local-evidencehub-radius-xs);
-    color: var(--local-evidencehub-ink);
-    display: flex;
-    font-size: 0.8125rem;
-    gap: 0.5rem;
-    min-height: 2rem;
-    padding: 0 0.5rem;
-    text-align: start;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-optrow:hover {
-    color: var(--local-evidencehub-brand-ink);
-    background: var(--local-evidencehub-hover);
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-optrow[aria-pressed="true"] {
-    font-weight: 600;
-}
-
-/* An option's quiet count (counter.md): beside its label in an option, at the row's end in a searched list. */
-.local-evidencehub-rview .local-evidencehub-rview-optcount {
-    color: var(--local-evidencehub-ink-muted);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-optrow .local-evidencehub-rview-optcount {
-    margin-inline-start: auto;
-}
-
-/* A searched list's field and, for the groups, the grouping select beside it (RP-D23). */
-.local-evidencehub-rview .local-evidencehub-rview-find {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-find .local-evidencehub-rview-input {
-    flex: 1 1 10rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-grouping {
-    flex: 0 1 auto;
-    margin-top: 0.375rem;
-    width: auto;
-}
-
-/* A menu's heading (menu.md): the Columns menu's sets. */
-.local-evidencehub-rview .local-evidencehub-rview-menu-head {
-    color: var(--local-evidencehub-ink-muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 0.375rem 0.5rem 0.125rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-fpanel-foot {
-    border-top: 1px solid var(--local-evidencehub-line);
-    display: flex;
-    flex: none;
-    gap: 0.5rem;
-    justify-content: space-between;
-    padding: 0.75rem;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-fpanel-foot .btn {
-    min-height: 2rem;
-}
-
-/* The bar's narrow step (filter-line contract, section 2), written by Bar.tsx while the view's own
-   container is under 576 px: the controls on a line of their own, the scope on the next one with its
-   cells sharing the width, the chips after it. The menus hang from the controls' end, not from their
-   button (220 px under a button near the start would leave the screen), and the panel is a sheet from
-   the bottom of the screen. While the search is open the cluster hides and the field takes the line. */
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow > .local-evidencehub-rview-bar-spacer {
-    display: none;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow > .local-evidencehub-rview-bar-controls {
-    flex: 1 0 100%;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow > .local-evidencehub-rview-seg {
-    display: flex;
-    flex: 1 0 100%;
-    flex-wrap: nowrap;
-    order: 1;
-}
-
-/* The cells share the row (segmented-control.md, "On a row of its own"), each label on one line: a cell never
-   narrows below its own words. */
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow > .local-evidencehub-rview-seg .local-evidencehub-rview-seg-cell {
-    flex: 1 1 0;
-    justify-content: center;
-    min-width: max-content;
-    white-space: nowrap;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow > .local-evidencehub-rview-chips {
-    order: 2;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-capsule,
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-anchor {
-    position: static;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-menu {
-    max-width: 100%;
-}
-
-.local-evidencehub-rview-bar--narrow.local-evidencehub-rview-bar--searching .local-evidencehub-rview-bar-cluster {
-    display: none;
-}
-
-.local-evidencehub-rview-bar--narrow.local-evidencehub-rview-bar--searching .local-evidencehub-rview-searchcap,
-.local-evidencehub-rview-bar--narrow.local-evidencehub-rview-bar--searching .local-evidencehub-rview-search {
-    flex: 1 1 0;
-    min-width: 0;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-search input {
-    flex: 1 1 auto;
-    width: auto;
-}
-
-.local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-fpanel {
-    border-radius: var(--local-evidencehub-radius-xl) var(--local-evidencehub-radius-xl) 0 0;
-    bottom: 0;
-    left: 0;
-    max-height: 80vh;
-    position: fixed;
-    right: 0;
-    top: auto;
-    width: auto;
-    z-index: 1050;
+    padding-bottom: 0.375rem;
 }
 
 /* The bounded grid (data-report.md): the frame scrolls both ways, the heading row and the Worker
@@ -1637,14 +915,7 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .local-evidencehub-rview .local-evidencehub-rview-hrow,
-    .local-evidencehub-rview .local-evidencehub-rview-seg-cell,
-    .local-evidencehub-rview .local-evidencehub-rview-iconbtn,
-    .local-evidencehub-rview .local-evidencehub-rview-eraser,
-    .local-evidencehub-rview .local-evidencehub-rview-menu-item,
-    .local-evidencehub-rview .local-evidencehub-rview-menu-item > .local-evidencehub-rview-icon:first-child,
-    .local-evidencehub-rview [data-local-evidencehub-tip]::after,
-    .local-evidencehub-rview [data-local-evidencehub-tip]::before {
+    .local-evidencehub-rview .local-evidencehub-rview-hrow {
         transition: none;
     }
 }
@@ -1772,14 +1043,6 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     margin: 0 0 0.5rem;
 }
 
-/* A scope's count, quiet after its label (counter.md). */
-.local-evidencehub-rview .local-evidencehub-rview-seg-count {
-    color: var(--local-evidencehub-ink-muted);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-}
-
 /* The status label (status-label.md): the cell's words in the status's tone (study, decision 15), a lock before a
    restricted one; 6 px, a 1 px edge, 0.75rem at 600, every fill's ink in the same rule. */
 .local-evidencehub-rview .local-evidencehub-rview-status {
@@ -1842,19 +1105,6 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     margin-inline-start: 0.375rem;
 }
 
-/* "Clear all" is a plain button core's dark rule does not reach today; the two ids keep it out of reach of a
-   rule that would (D176: ink at rest, brand ink hovered, never underlined). Held by
-   tests/local/link_buttons_css_test.php. */
-#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-clearall {
-    text-decoration: none;
-}
-
-#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-clearall:hover,
-#page-wrapper #page .local-evidencehub-rview .local-evidencehub-rview-clearall:focus {
-    color: var(--local-evidencehub-brand-ink);
-    text-decoration: none;
-}
-
 /* The plugin's standalone link buttons (D175): the report card's "Show more", the evidence card's view action and
    the policies table's "remove override" carry no underline at rest or hovered, in either colour mode; the pointer
    changes the ink and the focus ring marks the keyboard. They are actions, never a link inside running text.
@@ -1877,3 +1127,1039 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     color: var(--local-evidencehub-accent-hover, var(--bs-link-hover-color, #0a58ca));
     text-decoration: none;
 }
+
+/* mdl kit: start. Generated copy of local_dimensionskit: change it there, never here. */
+
+/* The tokens, on the bar, on every layer that can leave it, and on the -root class for a part drawn outside a bar.
+   Each reads the family's name, then Bootstrap's, then a literal, and no rule below holds a colour of its own. */
+.local-evidencehub-kit-bar,
+.local-evidencehub-kit-menu,
+.local-evidencehub-kit-fpanel,
+.local-evidencehub-kit-root {
+    --local-evidencehub-kit-surface: var(--dimensions-surface, var(--bs-body-bg, #fff));
+    --local-evidencehub-kit-surface-alt: var(--dimensions-surface-alt, var(--bs-tertiary-bg, #f8f9fa));
+    --local-evidencehub-kit-surface-inset: var(--dimensions-surface-inset, var(--bs-secondary-bg, #e9ecef));
+    --local-evidencehub-kit-line: var(--dimensions-line, var(--bs-border-color, #dee2e6));
+    --local-evidencehub-kit-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
+    --local-evidencehub-kit-ink: var(--dimensions-ink, var(--bs-body-color, #1d2125));
+    --local-evidencehub-kit-ink-muted: var(--dimensions-ink-muted, var(--bs-secondary-color, rgba(29, 33, 37, .75)));
+    --local-evidencehub-kit-ink-faint: var(--dimensions-ink-faint, var(--bs-tertiary-color, rgba(29, 33, 37, .5)));
+    --local-evidencehub-kit-brand-fill: var(--dimensions-brand-fill, var(--bs-primary, #0f6cbf));
+    --local-evidencehub-kit-on-brand-fill: var(--dimensions-on-brand-fill, #fff);
+    --local-evidencehub-kit-brand-ink: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis, #062b4c));
+    --local-evidencehub-kit-brand-tint: var(--dimensions-brand-tint, var(--bs-primary-bg-subtle, #cfe2f2));
+    --local-evidencehub-kit-brand-edge: var(--dimensions-brand-edge, var(--bs-primary-border-subtle, #9fc4e5));
+    --local-evidencehub-kit-favourite: var(--dimensions-favourite, #e8590c);
+    --local-evidencehub-kit-danger-ink: var(--dimensions-danger-ink, var(--bs-danger-text-emphasis, #51140d));
+    --local-evidencehub-kit-danger-tint: var(--dimensions-danger-tint, var(--bs-danger-bg-subtle, #f4d6d2));
+    --local-evidencehub-kit-hover:
+        var(
+            --dimensions-hover,
+            color-mix(in srgb, var(--local-evidencehub-kit-brand-tint) 55%, var(--local-evidencehub-kit-surface))
+        );
+    --local-evidencehub-kit-pressed:
+        var(
+            --dimensions-pressed,
+            color-mix(in srgb, var(--local-evidencehub-kit-brand-tint) 85%, var(--local-evidencehub-kit-surface))
+        );
+    --local-evidencehub-kit-focus-ring: var(--dimensions-focus-ring, var(--bs-emphasis-color, #000));
+    --local-evidencehub-kit-focus-width: var(--dimensions-focus-width, 2px);
+    --local-evidencehub-kit-radius-xs: var(--dimensions-radius-xs, 4px);
+    --local-evidencehub-kit-radius-sm: var(--dimensions-radius-sm, 6px);
+    --local-evidencehub-kit-radius-md: var(--dimensions-radius-md, 8px);
+    --local-evidencehub-kit-radius-lg: var(--dimensions-radius-lg, 12px);
+    --local-evidencehub-kit-radius-xl: var(--dimensions-radius-xl, 16px);
+    --local-evidencehub-kit-elevation-sm:
+        var(
+            --dimensions-elevation-sm,
+            0 1px 2px rgba(7, 0, 147, .08),
+            0 1px 3px rgba(7, 0, 147, .06)
+        );
+    --local-evidencehub-kit-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(7, 0, 147, .1));
+    --local-evidencehub-kit-shadow: var(--dimensions-shadow, rgba(0, 0, 0, .1));
+    --local-evidencehub-kit-motion-fast: var(--dimensions-motion-fast, 150ms);
+    --local-evidencehub-kit-motion-base: var(--dimensions-motion-base, 250ms);
+    --local-evidencehub-kit-motion-ease: var(--dimensions-motion-ease, cubic-bezier(.4, 0, .2, 1));
+    --local-evidencehub-kit-bar-inner: 2rem;
+}
+
+/* The dark mode's shadows, the only values of the kit's own that it must undo. */
+[data-bs-theme="dark"] .local-evidencehub-kit-bar,
+[data-bs-theme="dark"] .local-evidencehub-kit-menu,
+[data-bs-theme="dark"] .local-evidencehub-kit-fpanel,
+[data-bs-theme="dark"] .local-evidencehub-kit-root {
+    --local-evidencehub-kit-elevation-sm: var(--dimensions-elevation-sm, 0 1px 2px rgba(0, 0, 0, .5));
+    --local-evidencehub-kit-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(0, 0, 0, .55));
+    --local-evidencehub-kit-shadow: var(--dimensions-shadow, rgba(0, 0, 0, .5));
+}
+
+@media (pointer: coarse) {
+    .local-evidencehub-kit-bar,
+    .local-evidencehub-kit-menu,
+    .local-evidencehub-kit-fpanel,
+    .local-evidencehub-kit-root {
+        --local-evidencehub-kit-bar-inner: 2.25rem;
+    }
+}
+
+/* An icon as core's renderer wrote it, at the size of the control it is in. The outer element's font size is the
+   icon's size, so a control changes one property and an image icon follows it too. */
+.local-evidencehub-kit-icon {
+    display: inline-flex;
+    flex: none;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.local-evidencehub-kit-icon .icon {
+    font-size: 1em;
+    height: 1em;
+    margin: 0;
+    padding: 0;
+    width: 1em;
+}
+
+/* The bar. */
+.local-evidencehub-kit-bar {
+    align-items: center;
+    color: var(--local-evidencehub-kit-ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    position: relative;
+}
+
+.local-evidencehub-kit-bar-spacer {
+    flex: 1 1 0;
+}
+
+/* The row of controls is the panel's anchor, so the panel hangs under it and never under the chips. */
+.local-evidencehub-kit-bar-controls {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    position: relative;
+}
+
+.local-evidencehub-kit-bar-cluster {
+    align-items: center;
+    background: var(--local-evidencehub-kit-surface-inset);
+    border-radius: var(--local-evidencehub-kit-radius-lg);
+    color: var(--local-evidencehub-kit-ink-muted);
+    display: inline-flex;
+    min-height: calc(var(--local-evidencehub-kit-bar-inner) + 0.5rem);
+}
+
+.local-evidencehub-kit-bar-count {
+    color: var(--local-evidencehub-kit-ink-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    padding-block: 0;
+    padding-inline: 0.75rem 0.5rem;
+    white-space: nowrap;
+}
+
+.local-evidencehub-kit-bar-count:empty {
+    padding: 0;
+}
+
+.local-evidencehub-kit-capsule {
+    align-items: center;
+    background: var(--local-evidencehub-kit-surface);
+    border: 1px solid var(--local-evidencehub-kit-line);
+    border-radius: var(--local-evidencehub-kit-radius-lg);
+    box-shadow: var(--local-evidencehub-kit-elevation-sm);
+    color: var(--local-evidencehub-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    position: relative;
+}
+
+/* A button and the menu that hangs under it, at its end. */
+.local-evidencehub-kit-anchor {
+    display: inline-flex;
+    position: relative;
+}
+
+/* The focus ring of every control the kit draws. */
+.local-evidencehub-kit-iconbtn:focus-visible,
+.local-evidencehub-kit-seg-cell:focus-visible,
+.local-evidencehub-kit-eraser:focus-visible,
+.local-evidencehub-kit-chip:focus-visible,
+.local-evidencehub-kit-clearall:focus-visible,
+.local-evidencehub-kit-fpanel-opt:focus-visible,
+.local-evidencehub-kit-search-field:focus-within {
+    outline: var(--local-evidencehub-kit-focus-width) solid var(--local-evidencehub-kit-focus-ring);
+    outline-offset: 2px;
+}
+
+/* Inwards where the items touch each other, or their container clips. */
+.local-evidencehub-kit-menu .local-evidencehub-kit-menu-item:focus-visible,
+.local-evidencehub-kit-fpanel-row:focus-visible {
+    outline: var(--local-evidencehub-kit-focus-width) solid var(--local-evidencehub-kit-focus-ring);
+    outline-offset: -2px;
+}
+
+/* Icon button. */
+.local-evidencehub-kit-iconbtn {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--local-evidencehub-kit-radius-md);
+    color: var(--local-evidencehub-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    height: var(--local-evidencehub-kit-bar-inner);
+    justify-content: center;
+    min-width: var(--local-evidencehub-kit-bar-inner);
+    padding: 0 0.375rem;
+    position: relative;
+}
+
+.local-evidencehub-kit-iconbtn:hover {
+    background: var(--local-evidencehub-kit-surface-alt);
+    color: var(--local-evidencehub-kit-ink);
+}
+
+.local-evidencehub-kit-iconbtn[aria-disabled="true"],
+.local-evidencehub-kit-iconbtn[aria-disabled="true"]:hover {
+    background: transparent;
+    color: var(--local-evidencehub-kit-ink-faint);
+    cursor: default;
+}
+
+.local-evidencehub-kit-iconbtn[aria-pressed="true"],
+.local-evidencehub-kit-iconbtn[aria-expanded="true"] {
+    background: var(--local-evidencehub-kit-brand-tint);
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+/* The star is the only toggle of the capsule. */
+.local-evidencehub-kit-iconbtn[aria-pressed="true"] > .local-evidencehub-kit-icon {
+    color: var(--local-evidencehub-kit-favourite);
+}
+
+.local-evidencehub-kit-chevron {
+    font-size: 0.75rem;
+}
+
+/* Counters. */
+.local-evidencehub-kit-counter {
+    color: var(--local-evidencehub-kit-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.local-evidencehub-kit-badge {
+    background: var(--local-evidencehub-kit-brand-fill);
+    border-radius: 50rem;
+    color: var(--local-evidencehub-kit-on-brand-fill);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    height: 1rem;
+    inset-inline-end: -0.25rem;
+    line-height: 1rem;
+    min-width: 1rem;
+    padding: 0 0.25rem;
+    position: absolute;
+    text-align: center;
+    top: -0.25rem;
+}
+
+.local-evidencehub-kit-badge[hidden] {
+    display: none;
+}
+
+/* Tooltip: the balloon over its host with the arrow between them. Never while the host's own layer is open. */
+[data-local-evidencehub-kit-tip]::after,
+[data-local-evidencehub-kit-tip]::before {
+    inset-inline-start: 50%;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+[data-local-evidencehub-kit-tip]::after {
+    background: var(--local-evidencehub-kit-ink);
+    border-radius: var(--local-evidencehub-kit-radius-sm);
+    bottom: calc(100% + 0.5rem);
+    box-shadow: 0 0.5rem 1rem var(--local-evidencehub-kit-shadow);
+    color: var(--local-evidencehub-kit-surface);
+    content: attr(data-local-evidencehub-kit-tip);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.35;
+    max-width: 16.25rem;
+    padding: 0.35rem 0.55rem;
+    text-align: center;
+    white-space: normal;
+    width: max-content;
+    z-index: 20;
+}
+
+[data-local-evidencehub-kit-tip]::before {
+    border: 5px solid transparent;
+    border-top-color: var(--local-evidencehub-kit-ink);
+    bottom: calc(100% - 0.125rem);
+    content: "";
+    z-index: 21;
+}
+
+/* A transform does not follow the direction, so the half step back needs its own. */
+.dir-rtl [data-local-evidencehub-kit-tip]::after,
+.dir-rtl [data-local-evidencehub-kit-tip]::before {
+    transform: translateX(50%);
+}
+
+/* The search ends the bar: its balloons end where their host does, and stay over the bar. */
+.local-evidencehub-kit-search [data-local-evidencehub-kit-tip]::after,
+.dir-rtl .local-evidencehub-kit-search [data-local-evidencehub-kit-tip]::after {
+    inset-inline: auto 0;
+    transform: none;
+}
+
+[data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):hover::after,
+[data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):hover::before,
+[data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):focus-visible::after,
+[data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):focus-visible::before {
+    opacity: 1;
+}
+
+/* One balloon at a time: under the pointer, the focused neighbour's goes. */
+.local-evidencehub-kit-capsule:hover [data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):not(:hover)::after,
+.local-evidencehub-kit-capsule:hover [data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):not(:hover)::before {
+    opacity: 0;
+}
+
+/* Segmented control. */
+.local-evidencehub-kit-seg {
+    background: var(--local-evidencehub-kit-surface-inset);
+    border: 1px solid transparent;
+    border-radius: var(--local-evidencehub-kit-radius-lg);
+    color: var(--local-evidencehub-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    position: relative;
+}
+
+.local-evidencehub-kit-seg-cell {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--local-evidencehub-kit-radius-md);
+    color: var(--local-evidencehub-kit-ink-muted);
+    display: inline-flex;
+    font-size: 0.875rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    min-height: var(--local-evidencehub-kit-bar-inner);
+    padding: 0 0.75rem;
+    position: relative;
+}
+
+.local-evidencehub-kit-seg-cell[aria-checked="true"] {
+    background: var(--local-evidencehub-kit-surface);
+    box-shadow: var(--local-evidencehub-kit-elevation-sm);
+    color: var(--local-evidencehub-kit-ink);
+    font-weight: 600;
+}
+
+.local-evidencehub-kit-seg-thumb {
+    background: var(--local-evidencehub-kit-surface);
+    border-radius: var(--local-evidencehub-kit-radius-md);
+    box-shadow: var(--local-evidencehub-kit-elevation-sm);
+    color: var(--local-evidencehub-kit-ink);
+    inset-inline-start: 0;
+    position: absolute;
+    top: 0;
+}
+
+.local-evidencehub-kit-seg--thumb .local-evidencehub-kit-seg-cell[aria-checked="true"] {
+    background: transparent;
+    box-shadow: none;
+    color: var(--local-evidencehub-kit-ink);
+}
+
+/* The search in place. */
+.local-evidencehub-kit-search-field {
+    align-items: center;
+    background: var(--local-evidencehub-kit-surface-inset);
+    border-radius: var(--local-evidencehub-kit-radius-md);
+    color: var(--local-evidencehub-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.375rem;
+    height: var(--local-evidencehub-kit-bar-inner);
+    padding: 0 0.5rem;
+}
+
+.local-evidencehub-kit-search-field .local-evidencehub-kit-search-input {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    color: var(--local-evidencehub-kit-ink);
+    font-size: 0.875rem;
+    min-width: 60px;
+    outline: none;
+    padding: 0;
+    width: 190px;
+}
+
+/* iOS zooms the page into a field whose text is under 16px, and leaves it zoomed. */
+@media (pointer: coarse) {
+    .local-evidencehub-kit-search-field .local-evidencehub-kit-search-input,
+    .local-evidencehub-kit-fpanel-find .form-control,
+    .local-evidencehub-kit-fpanel-find .form-select {
+        font-size: 1rem;
+    }
+}
+
+/* The eraser is the one control that clears. */
+.local-evidencehub-kit-search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.local-evidencehub-kit-eraser {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--local-evidencehub-kit-radius-xs);
+    color: var(--local-evidencehub-kit-ink-muted);
+    display: inline-flex;
+    flex: none;
+    height: 1.5rem;
+    justify-content: center;
+    margin-inline-end: -0.25rem;
+    padding: 0;
+    position: relative;
+    width: 1.5rem;
+}
+
+.local-evidencehub-kit-eraser:hover {
+    background: var(--local-evidencehub-kit-surface-alt);
+    color: var(--local-evidencehub-kit-ink);
+}
+
+.local-evidencehub-kit-spin {
+    border: 2px solid var(--local-evidencehub-kit-line);
+    border-radius: 50%;
+    border-top-color: var(--local-evidencehub-kit-brand-fill);
+    flex: none;
+    height: 1rem;
+    width: 1rem;
+}
+
+/* The suggestions: the menu's measures under the field, at the bar's end. The focus stays in the field, so the active
+   option wears the ring. */
+.local-evidencehub-kit-suggest {
+    background: var(--local-evidencehub-kit-surface);
+    border: 1px solid var(--local-evidencehub-kit-line);
+    border-radius: var(--local-evidencehub-kit-radius-md);
+    box-shadow: var(--local-evidencehub-kit-elevation-md);
+    color: var(--local-evidencehub-kit-ink);
+    inset-inline-end: 0;
+    max-height: 22rem;
+    min-width: 100%;
+    overflow-y: auto;
+    padding: 0.25rem;
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    width: 20rem;
+    z-index: 21;
+}
+
+.local-evidencehub-kit-suggest-option {
+    align-items: center;
+    border-radius: var(--local-evidencehub-kit-radius-xs);
+    color: var(--local-evidencehub-kit-ink);
+    cursor: pointer;
+    display: flex;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.local-evidencehub-kit-suggest-option:hover,
+.local-evidencehub-kit-suggest-option[aria-selected="true"] {
+    background: var(--local-evidencehub-kit-hover);
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+.local-evidencehub-kit-suggest-option[aria-selected="true"] {
+    outline: var(--local-evidencehub-kit-focus-width) solid var(--local-evidencehub-kit-focus-ring);
+    outline-offset: -2px;
+}
+
+.local-evidencehub-kit-suggest-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-evidencehub-kit-suggest-group,
+.local-evidencehub-kit-suggest-count {
+    color: var(--local-evidencehub-kit-ink-muted);
+    flex: none;
+    font-size: 0.75rem;
+}
+
+.local-evidencehub-kit-suggest-group {
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-evidencehub-kit-suggest-count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.local-evidencehub-kit-suggest-mark {
+    background: var(--local-evidencehub-kit-brand-tint);
+    color: var(--local-evidencehub-kit-brand-ink);
+    font-weight: 600;
+    padding: 0;
+}
+
+/* Chips. */
+.local-evidencehub-kit-chips {
+    align-items: center;
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.local-evidencehub-kit-chips[hidden] {
+    display: none;
+}
+
+.local-evidencehub-kit-chip {
+    align-items: center;
+    background: var(--local-evidencehub-kit-brand-tint);
+    border: 1px solid var(--local-evidencehub-kit-brand-edge);
+    border-radius: var(--local-evidencehub-kit-radius-sm);
+    color: var(--local-evidencehub-kit-brand-ink);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    height: 1.75rem;
+    max-width: 100%;
+    padding-block: 0;
+    padding-inline: 0.5rem 0.375rem;
+}
+
+.local-evidencehub-kit-chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-evidencehub-kit-chip .local-evidencehub-kit-icon {
+    font-size: 0.75rem;
+}
+
+.local-evidencehub-kit-clearall {
+    background: none;
+    border: 0;
+    color: var(--local-evidencehub-kit-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0 0.25rem;
+}
+
+.local-evidencehub-kit-clearall:hover {
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+/* The layers: a menu under its button, the panel under the row of controls, each at that box's end. */
+.local-evidencehub-kit-menu,
+.local-evidencehub-kit-fpanel {
+    background: var(--local-evidencehub-kit-surface);
+    border: 1px solid var(--local-evidencehub-kit-line);
+    box-shadow: var(--local-evidencehub-kit-elevation-md);
+    color: var(--local-evidencehub-kit-ink);
+    inset-inline-end: 0;
+    max-height: 70vh;
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    z-index: 20;
+}
+
+.local-evidencehub-kit-menu[hidden],
+.local-evidencehub-kit-fpanel[hidden] {
+    display: none;
+}
+
+/* Menu. */
+.local-evidencehub-kit-menu {
+    border-radius: var(--local-evidencehub-kit-radius-md);
+    max-width: 24rem;
+    min-width: 13.75rem;
+    overflow-y: auto;
+    padding: 0.25rem;
+    width: max-content;
+}
+
+.local-evidencehub-kit-menu-head {
+    color: var(--local-evidencehub-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.375rem 0.5rem 0.125rem;
+}
+
+/* No wider than its lines read well: the menu takes the width of its widest item. */
+.local-evidencehub-kit-menu-note {
+    color: var(--local-evidencehub-kit-ink-muted);
+    font-size: 0.75rem;
+    max-width: 16rem;
+    padding: 0.375rem 0.5rem;
+}
+
+.local-evidencehub-kit-menu-sep {
+    border-top: 1px solid var(--local-evidencehub-kit-line);
+    margin: 0.25rem 0;
+}
+
+.local-evidencehub-kit-menu .local-evidencehub-kit-menu-item {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--local-evidencehub-kit-radius-xs);
+    color: var(--local-evidencehub-kit-ink);
+    display: flex;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    text-align: start;
+    text-decoration: none;
+    white-space: normal;
+    width: 100%;
+}
+
+.local-evidencehub-kit-menu .local-evidencehub-kit-menu-item[aria-checked="true"] {
+    font-weight: 600;
+}
+
+.local-evidencehub-kit-menu-item > .local-evidencehub-kit-icon:first-child {
+    color: var(--local-evidencehub-kit-ink-muted);
+}
+
+.local-evidencehub-kit-menu .local-evidencehub-kit-menu-item:hover {
+    background: var(--local-evidencehub-kit-hover);
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+.local-evidencehub-kit-menu-item:hover > .local-evidencehub-kit-icon:first-child {
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+.local-evidencehub-kit-menu .local-evidencehub-kit-menu-item:active {
+    background: var(--local-evidencehub-kit-pressed);
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+.local-evidencehub-kit-menu .local-evidencehub-kit-menu-item--danger,
+.local-evidencehub-kit-menu-item--danger > .local-evidencehub-kit-icon:first-child,
+.local-evidencehub-kit-menu-item--danger:hover > .local-evidencehub-kit-icon:first-child {
+    color: var(--local-evidencehub-kit-danger-ink);
+}
+
+.local-evidencehub-kit-menu .local-evidencehub-kit-menu-item--danger:hover {
+    background: var(--local-evidencehub-kit-danger-tint);
+    color: var(--local-evidencehub-kit-danger-ink);
+}
+
+.local-evidencehub-kit-menu .local-evidencehub-kit-menu-item[aria-disabled="true"],
+.local-evidencehub-kit-menu-item[aria-disabled="true"] > .local-evidencehub-kit-icon:first-child {
+    background: transparent;
+    color: var(--local-evidencehub-kit-ink-faint);
+    cursor: default;
+}
+
+/* Never narrower than its longest word (no min-width of 0): in a menu held to the screen's width the hint beside it
+   would be drawn over it. */
+.local-evidencehub-kit-menu-label {
+    flex: 1 1 auto;
+}
+
+.local-evidencehub-kit-fpanel-row > .local-evidencehub-kit-fpanel-label {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.local-evidencehub-kit-menu-hint {
+    color: var(--local-evidencehub-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.local-evidencehub-kit-menu-hint--new {
+    color: var(--local-evidencehub-kit-brand-ink);
+    font-weight: 600;
+}
+
+.local-evidencehub-kit-tick {
+    color: var(--local-evidencehub-kit-brand-ink);
+    visibility: hidden;
+}
+
+[aria-checked="true"] > .local-evidencehub-kit-tick {
+    visibility: visible;
+}
+
+/* The check box of a choice, in a menu or a searched list. */
+.local-evidencehub-kit-box {
+    align-items: center;
+    border: 1px solid var(--local-evidencehub-kit-control-line);
+    border-radius: var(--local-evidencehub-kit-radius-xs);
+    display: inline-flex;
+    flex: none;
+    height: 1rem;
+    justify-content: center;
+    width: 1rem;
+}
+
+.local-evidencehub-kit-box > .local-evidencehub-kit-icon {
+    font-size: 0.75rem;
+    opacity: 0;
+}
+
+[aria-checked="true"] > .local-evidencehub-kit-box,
+[aria-pressed="true"] > .local-evidencehub-kit-box {
+    background: var(--local-evidencehub-kit-brand-fill);
+    border-color: var(--local-evidencehub-kit-brand-fill);
+    color: var(--local-evidencehub-kit-on-brand-fill);
+}
+
+[aria-checked="true"] > .local-evidencehub-kit-box > .local-evidencehub-kit-icon,
+[aria-pressed="true"] > .local-evidencehub-kit-box > .local-evidencehub-kit-icon {
+    opacity: 1;
+}
+
+/* Filter panel: the groups scroll, the foot stays in view. */
+.local-evidencehub-kit-fpanel {
+    border-radius: var(--local-evidencehub-kit-radius-lg);
+    display: flex;
+    flex-direction: column;
+    min-width: 18.75rem;
+    outline: none;
+    width: 24rem;
+}
+
+.local-evidencehub-kit-fpanel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.75rem;
+}
+
+.local-evidencehub-kit-fpanel-group {
+    margin-bottom: 0.75rem;
+}
+
+.local-evidencehub-kit-fpanel-head {
+    color: var(--local-evidencehub-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0 0 0.375rem;
+}
+
+.local-evidencehub-kit-fpanel-opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.local-evidencehub-kit-fpanel-opt {
+    align-items: center;
+    background: var(--local-evidencehub-kit-surface);
+    border: 1px solid var(--local-evidencehub-kit-control-line);
+    border-radius: var(--local-evidencehub-kit-radius-sm);
+    color: var(--local-evidencehub-kit-ink);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    line-height: 1.25;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.5rem;
+    text-align: start;
+}
+
+.local-evidencehub-kit-fpanel-opt[aria-checked="true"],
+.local-evidencehub-kit-fpanel-opt[aria-pressed="true"] {
+    background: var(--local-evidencehub-kit-brand-tint);
+    border-color: var(--local-evidencehub-kit-brand-edge);
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+.local-evidencehub-kit-fpanel-find {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.local-evidencehub-kit-fpanel-find .form-control {
+    flex: 1 1 10rem;
+    width: auto;
+}
+
+.local-evidencehub-kit-fpanel-find .form-select {
+    flex: 0 1 auto;
+    width: auto;
+}
+
+.local-evidencehub-kit-fpanel-list {
+    border: 1px solid var(--local-evidencehub-kit-line);
+    border-radius: var(--local-evidencehub-kit-radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    margin-top: 0.375rem;
+    max-height: 15rem;
+    overflow-y: auto;
+    padding: 0.25rem;
+}
+
+.local-evidencehub-kit-fpanel-row {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--local-evidencehub-kit-radius-xs);
+    color: var(--local-evidencehub-kit-ink);
+    display: flex;
+    flex: none;
+    font-size: 0.8125rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0 0.5rem;
+    text-align: start;
+}
+
+.local-evidencehub-kit-fpanel-row:hover {
+    background: var(--local-evidencehub-kit-hover);
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+.local-evidencehub-kit-fpanel-row:active {
+    background: var(--local-evidencehub-kit-pressed);
+    color: var(--local-evidencehub-kit-brand-ink);
+}
+
+.local-evidencehub-kit-fpanel-row[aria-pressed="true"] {
+    font-weight: 600;
+}
+
+.local-evidencehub-kit-note {
+    color: var(--local-evidencehub-kit-ink-muted);
+    font-size: 0.8125rem;
+    margin: 0.25rem 0;
+}
+
+.local-evidencehub-kit-fpanel-foot {
+    border-top: 1px solid var(--local-evidencehub-kit-line);
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+    justify-content: space-between;
+    padding: 0.75rem;
+}
+
+.local-evidencehub-kit-fpanel-foot .btn {
+    min-height: 2rem;
+}
+
+/* The narrow step: the controls on a line of their own, then the scope, its cells sharing the width, then the
+   chips. A menu hangs from the controls' end, since under a button near the start it would leave the screen. */
+.local-evidencehub-kit-bar--narrow > .local-evidencehub-kit-bar-spacer {
+    display: none;
+}
+
+.local-evidencehub-kit-bar--narrow > .local-evidencehub-kit-bar-controls {
+    flex: 1 0 100%;
+}
+
+.local-evidencehub-kit-bar--narrow > .local-evidencehub-kit-seg {
+    flex: 1 0 100%;
+    order: 1;
+}
+
+/* An equal share each, but never less than the cell's words: in a side column a third of the line is too little. */
+.local-evidencehub-kit-bar--narrow > .local-evidencehub-kit-seg > .local-evidencehub-kit-seg-cell {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: min-content;
+    padding: 0 0.375rem;
+}
+
+.local-evidencehub-kit-bar--narrow > .local-evidencehub-kit-chips {
+    order: 2;
+}
+
+.local-evidencehub-kit-bar--narrow .local-evidencehub-kit-capsule,
+.local-evidencehub-kit-bar--narrow .local-evidencehub-kit-anchor {
+    position: static;
+}
+
+.local-evidencehub-kit-bar--narrow .local-evidencehub-kit-menu {
+    max-width: 100%;
+}
+
+/* The line's width, which in a side column is less than the list's own. */
+.local-evidencehub-kit-bar--narrow .local-evidencehub-kit-suggest {
+    width: auto;
+}
+
+.local-evidencehub-kit-bar--narrow.local-evidencehub-kit-bar--searching .local-evidencehub-kit-bar-cluster {
+    display: none;
+}
+
+.local-evidencehub-kit-bar--narrow .local-evidencehub-kit-search-field,
+.local-evidencehub-kit-bar--narrow.local-evidencehub-kit-bar--searching .local-evidencehub-kit-search {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.local-evidencehub-kit-bar--narrow .local-evidencehub-kit-search-field .local-evidencehub-kit-search-input {
+    flex: 1 1 auto;
+    width: auto;
+}
+
+.local-evidencehub-kit-fpanel--sheet {
+    border-radius: var(--local-evidencehub-kit-radius-xl) var(--local-evidencehub-kit-radius-xl) 0 0;
+    bottom: 0;
+    inset-inline: 0;
+    max-height: 80vh;
+    position: fixed;
+    top: auto;
+    width: auto;
+    z-index: 1050;
+}
+
+/* Motion: a toggle changes at fast, a hover arrives at fast and leaves at base, a layer enters from its button's
+   side and closes at once. */
+@media (prefers-reduced-motion: no-preference) {
+    .local-evidencehub-kit-iconbtn,
+    .local-evidencehub-kit-eraser,
+    .local-evidencehub-kit-seg-cell,
+    .local-evidencehub-kit-chip,
+    .local-evidencehub-kit-clearall,
+    .local-evidencehub-kit-fpanel-opt,
+    .local-evidencehub-kit-box {
+        transition:
+            background-color var(--local-evidencehub-kit-motion-fast) var(--local-evidencehub-kit-motion-ease),
+            border-color var(--local-evidencehub-kit-motion-fast) var(--local-evidencehub-kit-motion-ease),
+            color var(--local-evidencehub-kit-motion-fast) var(--local-evidencehub-kit-motion-ease);
+    }
+
+    .local-evidencehub-kit-menu .local-evidencehub-kit-menu-item,
+    .local-evidencehub-kit-menu-item > .local-evidencehub-kit-icon:first-child,
+    .local-evidencehub-kit-fpanel-row {
+        transition:
+            background-color var(--local-evidencehub-kit-motion-base) var(--local-evidencehub-kit-motion-ease),
+            color var(--local-evidencehub-kit-motion-base) var(--local-evidencehub-kit-motion-ease),
+            transform var(--local-evidencehub-kit-motion-base) var(--local-evidencehub-kit-motion-ease);
+    }
+
+    .local-evidencehub-kit-menu .local-evidencehub-kit-menu-item:hover,
+    .local-evidencehub-kit-menu-item:hover > .local-evidencehub-kit-icon:first-child,
+    .local-evidencehub-kit-fpanel-row:hover {
+        transition-duration: var(--local-evidencehub-kit-motion-fast);
+    }
+
+    .local-evidencehub-kit-menu-item:not([aria-disabled="true"]):hover > .local-evidencehub-kit-icon:first-child {
+        transform: translateX(0.125rem);
+    }
+
+    .dir-rtl .local-evidencehub-kit-menu-item:not([aria-disabled="true"]):hover > .local-evidencehub-kit-icon:first-child {
+        transform: translateX(-0.125rem);
+    }
+
+    .local-evidencehub-kit-chevron {
+        transition: transform var(--local-evidencehub-kit-motion-base) var(--local-evidencehub-kit-motion-ease);
+    }
+
+    .local-evidencehub-kit-box > .local-evidencehub-kit-icon {
+        transform: scale(.6);
+        transition:
+            opacity var(--local-evidencehub-kit-motion-fast) var(--local-evidencehub-kit-motion-ease),
+            transform var(--local-evidencehub-kit-motion-base) var(--local-evidencehub-kit-motion-ease);
+    }
+
+    [aria-checked="true"] > .local-evidencehub-kit-box > .local-evidencehub-kit-icon,
+    [aria-pressed="true"] > .local-evidencehub-kit-box > .local-evidencehub-kit-icon {
+        transform: none;
+    }
+
+    .local-evidencehub-kit-seg-thumb {
+        transition: transform var(--local-evidencehub-kit-motion-base) var(--local-evidencehub-kit-motion-ease);
+    }
+
+    [data-local-evidencehub-kit-tip]::after,
+    [data-local-evidencehub-kit-tip]::before {
+        transition: opacity var(--local-evidencehub-kit-motion-fast) ease;
+    }
+
+    .local-evidencehub-kit-menu:not([hidden]),
+    .local-evidencehub-kit-fpanel:not([hidden]),
+    .local-evidencehub-kit-search-field {
+        animation: local-evidencehub-kit-enter var(--local-evidencehub-kit-motion-fast) var(--local-evidencehub-kit-motion-ease);
+    }
+
+    .local-evidencehub-kit-fpanel--sheet:not([hidden]) {
+        animation-name: local-evidencehub-kit-rise;
+    }
+
+    .local-evidencehub-kit-spin {
+        animation: local-evidencehub-kit-spin 700ms linear infinite;
+    }
+}
+
+/* The rest before a tooltip shows is not motion: it holds with less motion too. */
+[data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):hover::after,
+[data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):hover::before,
+[data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):focus-visible::after,
+[data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):focus-visible::before {
+    transition-delay: 100ms;
+}
+
+.local-evidencehub-kit-iconbtn[aria-expanded="true"] > .local-evidencehub-kit-chevron {
+    transform: rotate(180deg);
+}
+
+@keyframes local-evidencehub-kit-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-0.25rem);
+    }
+}
+
+@keyframes local-evidencehub-kit-rise {
+    from {
+        opacity: 0;
+        transform: translateY(0.25rem);
+    }
+}
+
+@keyframes local-evidencehub-kit-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* mdl kit: end. */

@@ -28,7 +28,7 @@ namespace local_evidencehub\local;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
- * Every table a template draws scrolls inside a box of its own, a menu gives its label and its hint their room, and a
+ * Every table a template draws scrolls inside a box of its own, the list never touches the filter bar over it, and a
  * heading of the matrix keeps a word of ordinary length whole. The rules are read from the templates and styles.css:
  * PHPUnit draws no page.
  *
@@ -87,20 +87,15 @@ final class narrow_screen_test extends \advanced_testcase {
     }
 
     /**
-     * A menu is as wide as its widest item, up to a bound the narrow screen lowers, and a label never narrows under its
-     * longest word, where the hint beside it would be drawn over it.
+     * The list keeps its distance from the filter bar, or from the chips under it, at every width.
      *
      * @return void
      */
-    public function test_a_menu_gives_its_label_and_hint_their_room(): void {
-        $menu = $this->rule('.local-evidencehub-rview .local-evidencehub-rview-menu');
-        $this->assertSame('max-content', $menu['width'] ?? '');
-        $this->assertSame('24rem', $menu['max-width'] ?? '');
-        $narrow = $this->rule('.local-evidencehub-rview .local-evidencehub-rview-bar--narrow .local-evidencehub-rview-menu');
-        $this->assertSame('100%', $narrow['max-width'] ?? '');
-        $label = $this->rule('.local-evidencehub-rview .local-evidencehub-rview-menu-label');
-        $this->assertSame('1 1 auto', $label['flex'] ?? '', 'Precondition: the label gives and takes room.');
-        $this->assertArrayNotHasKey('min-width', $label);
+    public function test_the_list_keeps_its_distance_from_the_bar(): void {
+        $bar = $this->rule('.local-evidencehub-kit-bar');
+        $this->assertSame([], preg_grep('/^margin/', array_keys($bar)), 'the premise: the bar brings no margin of its own');
+        $list = $this->rule('.local-evidencehub-rview [data-region="local-evidencehub-rows"]');
+        $this->assertSame('0.75rem', $list['margin-top'] ?? null);
     }
 
     /**

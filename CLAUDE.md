@@ -106,6 +106,7 @@ index.php         the hub: the list (output/hub_report_view, the React view's sh
                   output_fragment_pair (output/pair_drawer, templates/pair_drawer)
 js/esm/src/       the list in React: datareport/ (the mould's parts), hub/ (HubView, Band, Bar, Grid, Cards,
                   Dock, export.ts); js/esm/build holds the bundle and its manifest; js/esm/tests is Jest's
+                  dimensionskit/, with classes/local/dimensionskit/: the filter bar, a generated copy, never edited here
 verify.php        the public verification page of a dossier (output/verify_page); gated by verifydossier
                   (dossier::can_verify(), the guest role for a visitor not logged in), as tool_certificate
 settings.php      the admin entries, and the dossier settings page (local/dossier_config reads them)
@@ -143,7 +144,7 @@ classes/privacy/  provider: worker rows in the worker's user context; actor colu
                   stored report filters in the reader's user context
 tests/            local/, output/, external/, reportbuilder/, privacy/, form/, task/, observer_test,
                   hook_callbacks_test, schema_test, upgrade_test, uninstall_test, bundle_test,
-                  marketplace_readiness_test, behat/ (hub_report.feature drives the React list)
+                  marketplace_readiness_test, dimensionskit_copy_test, behat/ (hub_report.feature drives the React list)
 tests/classes/    scenario trait (users with chosen capabilities, evidence, details); hub_scenario, dossier_scenario
                   (requesters, decided evidence with files, a ZIP read back), dossier_pdf_spy (the QR URLs),
                   held_lock_factory (refuses chosen user_<id> locks via $CFG->lock_factory)
@@ -272,9 +273,13 @@ The long form of a rule marked "notes" is in `docs/architecture-notes.md`, under
 - **A report persistent is the plugin's by its source, never by its component** (`reportpersistents::is_plugins()`):
   core's services create a persistent under any component a client names, before `can_view()`; a new system report
   class joins `SOURCES` (a test lists the tree).
-- **The list's empty search folds with the click that leaves it, never under it** (`datareport/press.ts`, a copy of
-  theme_dimensions' `filterline/press.ts`): the buttons beside the field move with the fold, so at the press the click
-  was lost. Another fold on blur goes through it too (`press_source_test`).
+- **The filter bar is a generated copy of the family's kit** (`local_dimensionskit`, which nothing here depends on):
+  `js/esm/src/dimensionskit/`, `classes/local/dimensionskit/`, the marked block that ends `styles.css` and the `kit_`
+  strings, written by `mdl kit sync` (`tests/dimensionskit_copy_test.php`). A change is made in the kit, with its test,
+  then synced (`moodle-dev/docs/designs/shared-filter-bar.md`). `hub/Bar.tsx` is what is this plugin's: it turns the
+  answers into the bar's props and reads what the bar hands back as one change at a time (`datareport/barprops.ts`).
+- **The bar brings no outer margin and its phone sheet leaves the report's root**: the list keeps the distance, and what the
+  hub draws in the panel ("Accounts") reads no `--local-evidencehub-*` token.
 - **The list's newest choice wins** (`HubView`): core's filter store is replaced whole, so a filter is built on `wanted`
   and a column on `gridasked`, never on the last answer; writes go one at a time (`inTurn()`), a read waits for them,
   and a failed one is sent again before the next read. A new write the rows depend on goes through `writeThenRead()`.

@@ -97,6 +97,19 @@ function local_evidencehub_output_fragment_pair(array $args): string {
 }
 
 /**
+ * The plugin's own icons and the filter bar's, mapped to Font Awesome.
+ *
+ * There is no pix file behind them: they are drawn by the themes that render icons through Font Awesome.
+ *
+ * @return array Icon name => Font Awesome class.
+ */
+function local_evidencehub_get_fontawesome_icon_map() {
+    return [
+        'local_evidencehub:matrix' => 'fa-table-cells',
+    ] + \local_evidencehub\local\dimensionskit\assets::icon_map();
+}
+
+/**
  * Serve a prepared dossier ZIP to the user who asked for it.
  *
  * Every check is {@see \local_evidencehub\local\dossier_export::servable_file()}'s: the requester's own user

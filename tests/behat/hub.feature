@@ -46,7 +46,7 @@ Feature: The evidence hub
     Then I should see "Expired" in the "[data-region='local-evidencehub-band']" "css_element"
     And I should see "Ana Souza" in the "[data-region='local-evidencehub-rows']" "css_element"
     And I should not see "Bia Lima" in the "[data-region='local-evidencehub-rows']" "css_element"
-    When I click on "All" "button" in the "[data-region='local-evidencehub-bar']" "css_element"
+    When I click on "All" "button" in the "[data-region='local-evidencehub-kit-bar']" "css_element"
     Then I should see "Bia Lima" in the "[data-region='local-evidencehub-rows']" "css_element"
     And I should see "Ana Souza" in the "[data-region='local-evidencehub-rows']" "css_element"
 

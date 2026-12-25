@@ -39,40 +39,8 @@ export type Column = {
 /** The least a row carries for the grid and the cards: its id, unique in the page. */
 export type RowBase = {id: number};
 
-/** One value of a segmented control (the scope), with the quiet count of what it holds where one is known. */
-export type Choice = {value: string, label: string, count?: string};
-
 /** One option of a facet, with the rows it would list under every other filter; -1 when not counted. */
 export type FilterOption = {value: string, label: string, count: number};
-
-/** A grouping of the groups a group facet offers: a select above its searched list. */
-export type Grouping = {id: number, name: string, groups: number[]};
-
-/**
- * One facet the filter panel draws: a heading and its options, one of which may be chosen.
- *
- * Above eight options the facet is a searched list: `find` is that list's search label (a string with
- * {$a}, the number of options) and the note drawn when nothing matches.
- */
-export type FacetDefinition = {
-    name: string,
-    title: string,
-    options: FilterOption[],
-    groupings: Grouping[],
-    find: {label: string, nomatch: string},
-};
-
-/** One chip of what is in force: its text, and the key the removal names. */
-export type Chip = {key: string, text: string};
-
-/** One of the Columns menu's sets, the one in force checked. */
-export type ColumnSet = {name: string, label: string, active: boolean};
-
-/** One link of the Download menu. */
-export type DownloadLink = {key: string, label: string, href: string};
-
-/** A link of the View menu to another page of the same rows (a matrix), drawn before the server table's link. */
-export type ViewLink = {key: string, label: string, href: string, icon: string};
 
 /** A column's width policy: its default and minimum by key, and the widest any column may be dragged. */
 export type Sizing = {
