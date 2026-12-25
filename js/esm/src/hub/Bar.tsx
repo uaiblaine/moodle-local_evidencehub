@@ -14,21 +14,22 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The hub's filter bar: the shared bar (datareport/Bar) with the hub's vocabulary.
+ * The hub's filter bar: the kit's bar with the hub's facts and nouns.
  *
  * The scope is "Needs attention" (every status but compliant, the default) or "All", each with its count
  * from the summary (decision 3). Filters draws the report's facets, which live in core's store
  * (core_reportbuilder_set_filters, filters.ts): status, cohort, competency, type of evidence, verification
- * and "Valid until", each option with the pairs it would list under every other criterion in force, a facet
- * above eight options as a searched list. Under them, "Accounts" ("Active only" or "Include suspended"),
- * which is not a stored filter but the reader's preference (decision 5), and a note leading to core's table
- * view for the filter the panel does not draw (the worker's name). Columns starts with the two sets
- * (Validity, Deciding evidence), then the catalogue, the worker and the competency always shown. View is
- * Automatic, Table or Cards, then the matrix (in the same scope) and core's table view. Download is the capsule's last
- * button (D114): a menu of the site's enabled formats, each a link to index.php's download branch with the scope, the
- * search and the sort in force, so the file holds what the list shows; the report applies the stored filters and the
- * columns itself. It is offered only once rows have arrived and while there are any. No More menu: the dossiers are
- * the dock's (the selection variant).
+ * and "Valid until", each option with the pairs it would list under every other criterion in force. Under them,
+ * "Accounts" ("Active only" or "Include suspended"), which is not a stored filter but the reader's preference
+ * (decision 5), so it makes no chip and Filters does not count it, and a note leading to core's table view for
+ * the filter the panel does not draw (the worker's name). A filter whose value the panel does not offer shows as a
+ * chip that removes it. Columns starts with the two sets (Validity, Deciding evidence), the worker and the
+ * competency always shown. View is Automatic, Table or Cards, then the matrix (in the same scope) and core's table
+ * view. Download is a menu of the site's enabled formats, each a link to index.php's download branch with the
+ * scope, the search and the sort in force, so the file holds what the list shows; the report applies the stored
+ * filters and the columns itself. It is offered only once rows have arrived and while there are any, and held while
+ * a choice is not stored, when the file would be of other rows. No More menu: the dossiers are the dock's (the
+ * selection variant).
  *
  * @module     local_evidencehub/hub/Bar
  * @copyright  2026 Anderson Blaine
@@ -36,15 +37,15 @@
  */
 
 import type {ReactElement} from 'react';
-import {Bar as DataBar} from '../datareport/Bar';
-import {Segmented} from '../datareport/Segmented';
-import {fillObject, num} from '../datareport/str';
-import type {Chip, ColumnSet, DownloadLink, FacetDefinition} from '../datareport/types';
+import {barColumns, barView, facetChanges, singleValues} from '../datareport/barprops';
+import {FilterBar, Segmented} from '../kit';
+import type {BarAssets, Chip, Facet, Link} from '../kit';
 import {COHORT_FILTER, COMPETENCY_FILTER, choosable, chosen, chosenLabel} from './filters';
 import type {Column, Filter, Format, Preset, Scope, SummaryAnswer, ViewMode} from './types';
 
 type BarProps = {
     labels: Record<string, string>,
+    assets: BarAssets,
     narrow: boolean,
     scope: Scope,
     summary: SummaryAnswer | null,
@@ -86,9 +87,6 @@ type BarProps = {
     onView: (view: ViewMode) => void,
 };
 
-/** Every view the hub offers. */
-const VIEWS: ViewMode[] = ['auto', 'table', 'cards'];
-
 /**
  * A Columns set's name, by the literal key of each (a label is never looked up by a computed name).
  *
@@ -108,35 +106,38 @@ const presetLabel = (labels: Record<string, string>, name: string): string => {
 };
 
 /**
- * A report filter as a facet of the panel: a searched list's words name what it lists.
+ * A searched list's words where they name what it lists; the bar's own elsewhere.
+ *
+ * @param {object} labels The strings.
+ * @param {string} name The filter's name.
+ * @returns {object|undefined} The search's label and the line for no match.
+ */
+const finder = (labels: Record<string, string>, name: string): Facet['find'] => {
+    switch (name) {
+        case COHORT_FILTER:
+            return {label: labels.searchcohorts, nomatch: labels.nocohortmatch};
+        case COMPETENCY_FILTER:
+            return {label: labels.searchcompetencies, nomatch: labels.nocompetencymatch};
+        default:
+            return undefined;
+    }
+};
+
+/**
+ * A report filter as a facet of the panel.
  *
  * @param {object} labels The strings.
  * @param {object} filter The filter, one the panel draws.
  * @returns {object} The facet.
  */
-const facet = (labels: Record<string, string>, filter: Filter): FacetDefinition => {
-    let find = {label: labels.searchoptions, nomatch: labels.nooptionmatch};
-    if (filter.name === COHORT_FILTER) {
-        find = {label: labels.searchcohorts, nomatch: labels.nocohortmatch};
-    } else if (filter.name === COMPETENCY_FILTER) {
-        find = {label: labels.searchcompetencies, nomatch: labels.nocompetencymatch};
-    }
-
-    return {name: filter.name, title: filter.title, options: filter.options, groupings: [], find};
-};
-
-/**
- * What an applied filter reads as on its chip: its heading and its option, or its heading alone.
- *
- * @param {object} labels The strings.
- * @param {object} filter The filter, applied.
- * @returns {object} The chip.
- */
-const chip = (labels: Record<string, string>, filter: Filter): Chip => {
-    const value = chosenLabel(filter);
-
-    return {key: filter.name, text: value === '' ? filter.title : fillObject(labels.filterchip, {title: filter.title, value})};
-};
+const facet = (labels: Record<string, string>, filter: Filter): Facet => ({
+    key: filter.name,
+    label: filter.title,
+    kind: 'single',
+    // A count of -1 is "not counted".
+    options: filter.options.map((option) => (option.count < 0 ? {value: option.value, label: option.label} : option)),
+    find: finder(labels, filter.name),
+});
 
 /**
  * The matrix's address for the scope in force: its own default is the pairs needing attention, as here.
@@ -178,13 +179,12 @@ const downloadQuery = (scope: Scope, search: string, sort: string, direction: st
  */
 const Accounts = ({labels, suspended, onAccounts}: {labels: Record<string, string>, suspended: boolean,
         onAccounts: (suspended: boolean) => void}): ReactElement => (
-    <div className="local-evidencehub-rview-fgroup" data-region="local-evidencehub-accounts">
-        <span className="local-evidencehub-rview-fpanel-head">{labels.accounts}</span>
+    <div className="local-evidencehub-accounts" data-region="local-evidencehub-accounts">
+        <div className="local-evidencehub-accounts-head">{labels.accounts}</div>
         <Segmented
             label={labels.accounts}
-            small
             value={suspended ? 'all' : 'active'}
-            options={[{value: 'active', label: labels.activeonly}, {value: 'all', label: labels.includesuspended}]}
+            cells={[{value: 'active', label: labels.activeonly}, {value: 'all', label: labels.includesuspended}]}
             onChange={(value) => {
                 if ((value === 'all') !== suspended) {
                     onAccounts(value === 'all');
@@ -201,94 +201,80 @@ const Accounts = ({labels, suspended, onAccounts}: {labels: Record<string, strin
  * @returns {object} The bar.
  */
 export const Bar = (props: BarProps): ReactElement => {
-    const {labels, filters, summary} = props;
+    const {labels, assets, filters, summary} = props;
     const panelfilters = filters.filter(choosable);
-    const others = filters.filter((filter) => !choosable(filter));
-    /**
-     * The filter a facet or a chip names.
-     *
-     * @param {string} name The filter's name.
-     * @returns {object|undefined} The filter.
-     */
-    const named = (name: string): Filter | undefined => filters.find((filter) => filter.name === name);
+    const values = singleValues(panelfilters.map((filter) => [filter.name, chosenLabel(filter) === '' ? '' : chosen(filter)]));
+    // What the panel cannot say: a filter set in the table view, or a value the panel does not offer.
+    const chips: Chip[] = filters.filter((filter) => filter.applied && !values[filter.name]).map((filter) => ({
+        key: filter.name,
+        text: filter.title,
+        /**
+         * Release the filter.
+         *
+         * @returns {void}
+         */
+        onRemove: () => props.onRemoveFilter(filter),
+    }));
+
     const query = downloadQuery(props.scope, props.appliedsearch, props.sort, props.direction);
-    const offers = props.downloadable && props.downloadurl !== '';
-    const downloads: DownloadLink[] = offers && !props.downloadheld ? props.formats.map((format) => ({
-        key: format.value,
+    const downloads: Link[] = props.downloadable && props.downloadurl !== '' ? props.formats.map((format) => ({
         label: format.label,
         href: `${props.downloadurl}&${query}&download=${encodeURIComponent(format.value)}`,
     })) : [];
-    const sets: ColumnSet[] = props.presets.map((preset) => ({
-        name: preset.name,
-        label: presetLabel(labels, preset.name),
-        active: preset.active,
-    }));
+    const links: Link[] = [{label: labels.coretable, href: props.tableurl}];
+    if (props.matrixurl !== '') {
+        links.unshift({label: labels.matrix, href: matrixHref(props.matrixurl, props.scope), icon: 'matrix'});
+    }
 
     return (
-        <DataBar
-            labels={labels}
+        <FilterBar
+            id="local-evidencehub-hubbar"
+            label={labels.bar}
+            assets={assets}
+            words={{things: labels.things, thingsOne: labels.thing}}
             narrow={props.narrow}
-            scopes={[
-                {value: 'attention', label: labels.attention, count: summary === null ? undefined : num(summary.attention)},
-                {value: 'all', label: labels.all, count: summary === null ? undefined : num(summary.pairs)},
-            ]}
-            scope={props.scope}
-            total={props.total}
+            count={{total: props.total}}
+            scope={{
+                label: labels.scope,
+                value: props.scope,
+                cells: [
+                    {value: 'attention', label: labels.attention, count: summary?.attention},
+                    {value: 'all', label: labels.all, count: summary?.pairs},
+                ],
+                onChange: props.onScope as (scope: string) => void,
+            }}
             facets={panelfilters.map((filter) => facet(labels, filter))}
-            values={Object.fromEntries(panelfilters.map((filter) => [filter.name, chosen(filter)]))}
-            panelnote={(
+            values={values}
+            onFacets={(next) => facetChanges(values, next).forEach(([name, value]) => {
+                const filter = filters.find((entry) => entry.name === name);
+                if (filter && value === '') {
+                    props.onRemoveFilter(filter);
+                } else if (filter) {
+                    props.onFilter(filter, value);
+                }
+            })}
+            panelNote={(
                 <>
                     <Accounts labels={labels} suspended={props.suspended} onAccounts={props.onAccounts} />
-                    {others.length > 0 ? (
-                        <p className="local-evidencehub-rview-note">
-                            {labels.morefiltershelp}{' '}
-                            <a href={props.tableurl}>{labels.morefilters}</a>
-                        </p>
+                    {panelfilters.length < filters.length ? (
+                        <>{labels.morefiltershelp}{' '}<a href={props.tableurl}>{labels.morefilters}</a></>
                     ) : null}
                 </>
             )}
-            chips={filters.filter((filter) => filter.applied).map((filter) => chip(labels, filter))}
-            columns={props.columns}
-            sets={sets}
-            usedefault={props.usedefault}
-            haswidths={props.haswidths}
-            view={props.view}
-            views={VIEWS}
-            tableurl={props.tableurl}
-            viewlinks={props.matrixurl === '' ? [] : [
-                {key: 'matrix', label: labels.matrix, href: matrixHref(props.matrixurl, props.scope), icon: 'matrix'},
-            ]}
-            downloads={downloads}
-            downloadheld={offers && props.downloadheld}
-            search={props.search}
-            searchmin={props.searchmin}
-            searching={props.searching}
-            onScope={(scope) => props.onScope(scope === 'all' ? 'all' : 'attention')}
-            onSearch={props.onSearch}
-            onFacet={(name, value) => {
-                const filter = named(name);
-                if (filter) {
-                    props.onFilter(filter, value);
-                }
-            }}
-            onRemoveChip={(name) => {
-                const filter = named(name);
-                if (filter) {
-                    props.onRemoveFilter(filter);
-                }
+            extraChips={chips}
+            columns={barColumns(props, (name) => presetLabel(labels, name))}
+            view={barView(props.view, links, props.onView)}
+            downloads={props.downloadheld ? [] : downloads}
+            downloadsHeld={props.downloadheld && downloads.length > 0}
+            search={{
+                value: props.search,
+                min: props.searchmin,
+                placeholder: labels.search,
+                busy: props.searching,
+                onChange: props.onSearch,
             }}
             onClearFilters={props.onClearFilters}
             onClearAll={props.onClearAll}
-            onColumn={props.onColumn}
-            onSet={(name) => {
-                const preset = props.presets.find((entry) => entry.name === name);
-                if (preset) {
-                    props.onPreset(preset);
-                }
-            }}
-            onDefaultColumns={props.onDefaultColumns}
-            onResetWidths={props.onResetWidths}
-            onView={props.onView}
         />
     );
 };

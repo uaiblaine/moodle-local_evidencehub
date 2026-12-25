@@ -28,6 +28,7 @@ import {fetchOne} from '@moodle/lms/core/ajax';
 import {inspect} from '../../src/hub/amd';
 import HubView from '../../src/hub/HubView';
 import type {Filter, Preference, RowsAnswer, SummaryAnswer, ViewProps} from '../../src/hub/types';
+import {assets} from '../barpage';
 
 jest.mock('@moodle/lms/core/ajax', () => ({fetchOne: jest.fn()}));
 jest.mock('../../src/hub/amd', () => ({inspect: jest.fn()}));
@@ -37,8 +38,6 @@ const inspected = inspect as jest.Mock;
 
 /** The strings, each its own name; a few carry placeholders. */
 const LABELS: Record<string, string> = new Proxy({
-    filterchip: '{$a->title}: {$a->value}',
-    removefilter: 'Remove filter {$a}',
     showpairsof: '{$a}: show these pairs',
     resize: 'Resize {$a}',
 }, {get: (target: Record<string, string>, name: string) => target[name] ?? name});
@@ -56,6 +55,7 @@ const PROPS: ViewProps = {
     downloadurl: 'https://example.com/index.php?contextid=5',
     formats: [{value: 'csv', label: 'CSV'}],
     exportform: {action: 'https://example.com/index.php', sesskey: 'x'},
+    assets,
     labels: LABELS,
 };
 

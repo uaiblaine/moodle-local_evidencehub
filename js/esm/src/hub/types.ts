@@ -25,6 +25,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import type {BarAssets} from '../kit';
 import type {Column, FilterOption, ViewMode} from '../datareport/types';
 
 // The shared parts' shapes the hub's answers already have, field for field.
@@ -56,6 +57,8 @@ export type ViewProps = {
     formats: Format[],
     /** The dossier export's form, or null for a reader who may not export (the dock is then never drawn). */
     exportform: ExportForm | null,
+    /** The filter bar's words and icons, the matrix's icon with them. */
+    assets: BarAssets,
     labels: Record<string, string>,
 };
 

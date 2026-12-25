@@ -34,7 +34,7 @@ Feature: The inspection drawer
     And I am on the "Electricians" "local_evidencehub > Hub" page
     # The pair is compliant (the later evidence covers today, verified or not), so it is outside the list's
     # default scope of pairs needing attention: "All" lists it.
-    And I click on "All" "button" in the "[data-region='local-evidencehub-bar']" "css_element"
+    And I click on "All" "button" in the "[data-region='local-evidencehub-kit-bar']" "css_element"
     When I click on "Inspect" "button" in the "Ana Souza" "table_row"
     Then I should see "Recycling 2024" in the "Ana Souza: Heights" "dialogue"
     And "2024-11-20 → 2099-11-16" "text" should appear before "2020-09-14 → 2022-09-14" "text"
@@ -52,7 +52,7 @@ Feature: The inspection drawer
     And I am on the "Electricians" "local_evidencehub > Hub" page
     # The pair is compliant (the later evidence covers today, verified or not), so it is outside the list's
     # default scope of pairs needing attention: "All" lists it.
-    And I click on "All" "button" in the "[data-region='local-evidencehub-bar']" "css_element"
+    And I click on "All" "button" in the "[data-region='local-evidencehub-kit-bar']" "css_element"
     When I click on "Inspect" "button" in the "Ana Souza" "table_row"
     And I should see "Recycling 2024" in the "Ana Souza: Heights" "dialogue"
     And I press the escape key

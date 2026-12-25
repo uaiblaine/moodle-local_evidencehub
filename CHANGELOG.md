@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Changed
+
+- Version 2026100532: the filter bar of the hub's list is the one the Dimensions family shares, kept here as a generated
+  copy, so nothing else has to be installed. What a reader sees change: the search closes when the reader leaves it, with
+  its text kept on a chip that reads "Search: ..." (it read "Name: ..."); a side of the scope that would list nothing is not
+  offered unless it is the one chosen; the filters' panel is wider on a desktop; and the icons are the theme's. The 27
+  strings only the old bar read (`reportviewfilters`, `reportviewclearall`, `hubdownload` and the like) are gone, their
+  words now under `kit_`: a site that customised one does it again there.
+
 ### Fixed
 
 - Version 2026100531: the evidence page of another person opens for a reviewer who may not see that person's profile. On

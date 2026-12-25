@@ -16,6 +16,7 @@
 
 namespace local_evidencehub\output;
 
+use local_evidencehub\local\dimensionskit\assets;
 use local_evidencehub\local\dossier_builder;
 use local_evidencehub\local\dossier_export;
 use local_evidencehub\local\reportengine;
@@ -42,17 +43,15 @@ final class hub_report_view_test extends \advanced_testcase {
     /** @var array The props' keys, every one configuration or strings ({@see hub_report_view::props()}). */
     private const array PROPS = [
         'mount', 'contextid', 'templateid', 'reportid', 'perpage', 'perpages', 'searchmin', 'matrixurl', 'tableurl',
-        'downloadurl', 'formats', 'exportform', 'labels',
+        'downloadurl', 'formats', 'exportform', 'assets', 'labels',
     ];
 
     /**
-     * Label names the shared parts read only in a branch the hub never reaches, each with the branch.
-     *
-     * - grouping, allgroupings, moregroupsgrouping: a group facet's groupings, which no hub filter has;
-     * - waitminutes, waithours, waitdayshours, waitdays: str.ts duration(), the reference's wait, never called.
+     * Label names the shared parts read only in a branch the hub never reaches: str.ts duration(), the reference's wait,
+     * never called.
      */
     private const array UNREACHED = [
-        'grouping', 'allgroupings', 'moregroupsgrouping', 'waitminutes', 'waithours', 'waitdayshours', 'waitdays',
+        'waitminutes', 'waithours', 'waitdayshours', 'waitdays',
     ];
 
     #[\Override]
@@ -162,6 +161,11 @@ final class hub_report_view_test extends \advanced_testcase {
         );
         $this->assertSame(['action', 'sesskey'], array_keys($props['exportform']));
         $this->assertSame(sesskey(), $props['exportform']['sesskey']);
+        // The filter bar's words and icons as its kit exports them, and one icon more: the matrix's.
+        $kit = assets::export();
+        $this->assertSame(['strings', 'icons'], array_keys($props['assets']));
+        $this->assertSame($kit['strings'], $props['assets']['strings']);
+        $this->assertSame([...array_keys($kit['icons']), 'matrix'], array_keys($props['assets']['icons']));
 
         $json = json_encode($props);
         foreach (['Ana', 'Souza', 'ana.souza'] as $fact) {
