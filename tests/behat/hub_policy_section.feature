@@ -28,6 +28,7 @@ Feature: The validity policy in the Competency hub's panel
   Scenario: A manager sees a competency's own policy, and the default of a competency without one
     When I visit "/local/dimensions/central.php"
     And I click on "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Heights']]" "xpath_element"
+    And I click on "Validity policy" "button" in the "aside.local-dimensions-hubv2-panel" "css_element"
     Then I should see "Validity policy" in the "aside.local-dimensions-hubv2-panel" "css_element"
     And I should see "Technical" in the "[data-key='local_evidencehub-policy']" "css_element"
     And I should see "Grace days" in the "[data-key='local_evidencehub-policy']" "css_element"
