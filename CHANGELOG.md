@@ -17,6 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The filter bar in a narrow column, and three smaller repairs** (2026100533), from the family's kit 2026100506. In a narrow column of a wide window (a block drawer,
+  a side column) Filters opened a sheet across the whole window: the panel now hangs under the controls, as wide as the
+  bar, and is a sheet on a narrow screen only. A bar whose controls do not fit beside a long scope takes its narrow form
+  instead of wrapping. Escape puts a button's tooltip away until the reader comes to a button again. A filter with no value
+  to offer no longer draws its heading, and the edges are thicker where the system asks for more contrast.
 - Version 2026100531: the evidence page of another person opens for a reviewer who may not see that person's profile. On
   a site that displays developer messages, with messaging, blogs and notes out of the reviewer's reach, it stopped with
   "Undefined variable $addbefore", raised by the forum's entry in the person's navigation menu. With messaging off, that

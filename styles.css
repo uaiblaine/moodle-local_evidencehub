@@ -1432,6 +1432,14 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     opacity: 1;
 }
 
+/* Escape puts them off, until the reader comes to a button again. */
+.local-evidencehub-kit-bar--quiet [data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):hover::after,
+.local-evidencehub-kit-bar--quiet [data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):hover::before,
+.local-evidencehub-kit-bar--quiet [data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):focus-visible::after,
+.local-evidencehub-kit-bar--quiet [data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):focus-visible::before {
+    opacity: 0;
+}
+
 /* One balloon at a time: under the pointer, the focused neighbour's goes. */
 .local-evidencehub-kit-capsule:hover [data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):not(:hover)::after,
 .local-evidencehub-kit-capsule:hover [data-local-evidencehub-kit-tip]:not([aria-expanded="true"]):not(:hover)::before {
@@ -1984,6 +1992,14 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     min-height: 2rem;
 }
 
+/* A reader who asks for more contrast gets edges that stand out. */
+@media (prefers-contrast: more) {
+    .local-evidencehub-kit-capsule,
+    .local-evidencehub-kit-chip {
+        border-width: 2px;
+    }
+}
+
 /* The narrow step: the controls on a line of their own, then the scope, its cells sharing the width, then the
    chips. A menu hangs from the controls' end, since under a button near the start it would leave the screen. */
 .local-evidencehub-kit-bar--narrow > .local-evidencehub-kit-bar-spacer {
@@ -2020,9 +2036,14 @@ body.jsenabled .local-evidencehub-rview .local-evidencehub-rview-preload + .loca
     max-width: 100%;
 }
 
-/* The line's width, which in a side column is less than the list's own. */
+/* The line's width, which in a side column is less than the list's and the panel's own. */
 .local-evidencehub-kit-bar--narrow .local-evidencehub-kit-suggest {
     width: auto;
+}
+
+.local-evidencehub-kit-bar--narrow .local-evidencehub-kit-fpanel {
+    min-width: 100%;
+    width: 100%;
 }
 
 .local-evidencehub-kit-bar--narrow.local-evidencehub-kit-bar--searching .local-evidencehub-kit-bar-cluster {
